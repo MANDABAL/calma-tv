@@ -6,16 +6,26 @@
 //   GET /ping                 -> { ok, version, tizen }
 //   GET /apps                 -> { ok, apps: [{ name, id }] }   (0 applist)
 //   GET /launch?id=<appId>    -> { ok, via, out }                (0 was_execute <id>, luego tizen)
+//   GET /config[?wake=1|0]    -> { ok, wake }                    abrir Calma al encender la tele
+//
+// "Al encender": este servicio sigue vivo con la tele en reposo (inicio rápido). Al despertar,
+// el reloj de pared da un salto (Date.now) mientras los temporizadores no avanzaron: entonces
+// abre TizenBrew, que a su vez abre Calma si en Ajustes está "Abrir Calma al abrir TizenBrew".
 'use strict';
 
 var net = require('net');
 var http = require('http');
 var url = require('url');
+var fs = require('fs');
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var PORT = 8093;
 var SDB_HOST = '127.0.0.1';
 var SDB_PORT = 26101;
+var TIZENBREW_APP = 'xvvl3S1bvH.TizenBrewStandalone';
+var CONFIG_FILE = (typeof process !== 'undefined' && process.env && process.env.CALMA_CONFIG) || '/home/owner/share/calmaConfig.json';
+var WAKE_GAP_MS = 45000;      // reposo mínimo para considerarlo "encender"
+var TICK_MS = 3000;
 
 function bufFrom(str) {
   // En Node 4 Buffer.from(string) no existe (hereda Uint8Array.from y daría ceros).
@@ -112,6 +122,43 @@ function launchApp(id, done) {
   });
 }
 
+// ---------- Configuración persistente ----------
+var config = { wake: false };
+try { var saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); if (saved && typeof saved === 'object') config.wake = !!saved.wake; } catch (e) { /* primera vez */ }
+function saveConfig() { try { fs.writeFileSync(CONFIG_FILE, JSON.stringify(config)); } catch (e) { /* sin disco: solo en memoria */ } }
+
+// ---------- Abrir Calma al encender la tele ----------
+var wakes = [];               // últimos despertares detectados (para Diagnóstico)
+var lastWakeAt = 0;
+var powerApi = (typeof tizen !== 'undefined' && tizen.power && typeof tizen.power.setScreenStateChangeListener === 'function');
+
+function onWake(how) {
+  var now = Date.now();
+  if (now - lastWakeAt < 20000) return;   // dos señales del mismo encendido
+  lastWakeAt = now;
+  var entry = { at: now, how: how, result: config.wake ? 'abriendo' : 'desactivado' };
+  wakes.unshift(entry); wakes.length = Math.min(wakes.length, 5);
+  if (!config.wake) return;
+  setTimeout(function () {   // dejar que la tele termine de encenderse
+    launchApp(TIZENBREW_APP, function (r) { entry.result = r.ok ? 'abierto (' + r.via + ')' : 'falló: ' + r.out; });
+  }, 2500);
+}
+
+var lastTick = Date.now();
+setInterval(function () {
+  var now = Date.now();
+  if (now - lastTick > WAKE_GAP_MS) onWake('reloj');
+  lastTick = now;
+}, TICK_MS);
+
+if (powerApi) {
+  try {
+    tizen.power.setScreenStateChangeListener(function (prev, cur) {
+      if (cur === 'SCREEN_NORMAL' && prev === 'SCREEN_OFF') onWake('pantalla');
+    });
+  } catch (e) { powerApi = false; }
+}
+
 function send(res, obj) {
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
   res.end(JSON.stringify(obj));
@@ -119,7 +166,11 @@ function send(res, obj) {
 
 var server = http.createServer(function (req, res) {
   var q = url.parse(req.url, true);
-  if (q.pathname === '/ping') return send(res, { ok: true, version: VERSION, tizen: typeof tizen !== 'undefined' });
+  if (q.pathname === '/ping') return send(res, { ok: true, version: VERSION, tizen: typeof tizen !== 'undefined', wake: config.wake, signals: powerApi ? ['reloj', 'pantalla'] : ['reloj'], wakes: wakes });
+  if (q.pathname === '/config') {
+    if (q.query.wake === '1' || q.query.wake === '0') { config.wake = q.query.wake === '1'; saveConfig(); }
+    return send(res, { ok: true, wake: config.wake });
+  }
   if (q.pathname === '/apps') return listApps(function (err, apps) { send(res, { ok: !err, error: err || null, apps: apps || [] }); });
   if (q.pathname === '/launch') {
     var id = String(q.query.id || '');
@@ -134,3 +185,6 @@ server.on('error', function (e) {
   if (typeof console !== 'undefined') console.log('Calma service: ' + (e.code || e.message));
 });
 server.listen(PORT, '127.0.0.1');
+
+// Para las pruebas en el portátil (en la tele nadie lo usa).
+if (typeof module !== 'undefined' && module.exports) module.exports = { simulateWake: function () { lastWakeAt = 0; onWake('prueba'); } };

@@ -166,9 +166,35 @@ function staticChecks() {
   await key('2'); // verde
   check('panel de ajustes abierto', await page.$eval('#settings', el => el.className.indexOf('open') !== -1));
   await shot('06-ajustes.png');
-  await key('Enter'); // abrir al iniciar TizenBrew
-  await page.waitForTimeout(200);
+  console.log('Abrir al encender la tele:');
+  check('primera opción: abrir al encender (desactivada)', /Abrir Calma al encender la tele\s*No/.test(await page.textContent('#settings .row.focus')));
+  await key('Enter');
+  await page.waitForFunction(() => document.querySelector('#settings .row.focus').textContent.indexOf('Sí') !== -1, null, { timeout: 3000 }).catch(() => {});
+  check('se activa y lo guarda el servicio', (await (await fetch('http://127.0.0.1:8093/config')).json()).wake === true);
   let log = await mock('/__log');
+  const autoOn = log.filter(e => e.ws === 10).pop();
+  check('activa también "abrir Calma al abrir TizenBrew"', autoOn && autoOn.payload.action === 'autolaunch' && autoOn.payload.module === OWN, autoOn);
+  await mock('/__wake', {});
+  await page.waitForTimeout(3200);
+  log = await mock('/__log');
+  check('al despertar la tele, abre TizenBrew', log.some(e => e.sdb === '0 was_execute xvvl3S1bvH.TizenBrewStandalone'), log.filter(e => e.sdb));
+  await key('Enter');
+  await page.waitForFunction(() => document.querySelector('#settings .row.focus').textContent.indexOf('No') !== -1, null, { timeout: 3000 }).catch(() => {});
+  check('y se puede desactivar', (await (await fetch('http://127.0.0.1:8093/config')).json()).wake === false);
+  await mock('/__reset', {});
+  await mock('/__wake', {});
+  await page.waitForTimeout(3200);
+  log = await mock('/__log');
+  check('desactivado: al despertar no abre nada', !log.some(e => e.sdb && e.sdb.indexOf('TizenBrewStandalone') !== -1));
+  await key('ArrowDown');
+  await key('Enter'); // abrir al iniciar TizenBrew (ya activado por lo anterior → lo apaga)
+  await page.waitForTimeout(200);
+  log = await mock('/__log');
+  const offFirst = log.filter(e => e.ws === 10).pop();
+  check('"abrir al abrir TizenBrew" sigue funcionando por separado', offFirst && offFirst.payload.module === '', offFirst);
+  await key('Enter');
+  await page.waitForTimeout(200);
+  log = await mock('/__log');
   const auto = log.filter(e => e.ws === 10).pop();
   check('pide a TizenBrew abrir Calma al arrancar', auto && auto.payload.action === 'autolaunch' && auto.payload.module === OWN, auto);
   check('ajuste reflejado como "Sí"', (await page.textContent('#settings .row.focus')).indexOf('Sí') !== -1);
@@ -184,7 +210,7 @@ function staticChecks() {
   await key('ArrowDown', 2); await key('Enter');
   const diag = await page.textContent('#privacy');
   check('panel de Diagnóstico con el último intento', diag.indexOf('Diagnóstico') !== -1 && diag.indexOf('Netflix') !== -1 && diag.indexOf('sin respuesta') !== -1, diag.slice(0, 300));
-  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.1\.0 · 13 apps/.test(diag), diag.slice(0, 400));
+  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.2\.0 · 13 apps/.test(diag), diag.slice(0, 400));
   await shot('08-diagnostico.png');
   await key('Escape');
   await key('Escape');
@@ -201,6 +227,17 @@ function staticChecks() {
     check('orden guardado tras recargar (' + label + ')', o[0] === 'mod:npm/@foxreis/tizentube' && o[2] === 'app:3201907018807', o.slice(0, 4));
     check('YouTube sigue visible como lo dejaste (' + label + ')', (await shown()).indexOf('app:111299001912') !== -1);
   }
+  await mock('/__reset', {});
+  console.log('Arranque instantáneo:');
+  await mock('/__reset', { apiDelay: 3000, wsDelay: 3000 });
+  const t0 = Date.now();
+  await page.reload();
+  await page.waitForSelector('#stage.ready', { timeout: 8000 });
+  const tReady = Date.now() - t0;
+  const instant = await page.evaluate(() => window.__calma.shown().length);
+  check('con caché se ve al momento aunque la tele tarde 3 s (' + tReady + ' ms)', tReady < 1500 && instant >= 10, { tReady, instant });
+  await page.waitForTimeout(3500);
+  check('y luego se pone al día sin cambiar el orden', (await page.evaluate(() => window.__calma.order()))[2] === 'app:3201907018807');
   await mock('/__reset', {});
   check('fondo guardado tras recargar', await page.$eval('.bg-grafito', el => el.className.indexOf('on') !== -1));
 

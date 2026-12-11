@@ -55,6 +55,12 @@ Necesitas TizenBrew funcionando en la tele.
   porque la página de un módulo no tiene la API de Tizen y la API REST rechaza (401) las órdenes
   que salen de la propia tele. Planes B y C: la API REST y `tizen.application.launch`.
 - **Ajustes → Diagnóstico** muestra qué vía funciona y por qué falló el último intento.
+- **Abrir Calma al encender la tele** (Ajustes): el servicio sigue vivo con la tele en reposo
+  (inicio rápido). Al despertar, el reloj da un salto; entonces abre TizenBrew, que abre Calma.
+  Si la tele se apaga del todo, hace falta además el ajuste de Samsung «Ejecutar
+  automáticamente la última app». Se guarda en `/home/owner/share/calmaConfig.json`.
+- Arranque instantáneo: se pinta con las apps de la última vez y se actualiza por detrás.
+  Sin desenfoques de fondo (`backdrop-filter`), que son muy caros en el procesador de la tele.
 - Los módulos de TizenBrew (como TizenTube) se abren con el websocket del servicio de TizenBrew
   (`ws://127.0.0.1:8081`), igual que hace el propio menú de TizenBrew.
 
