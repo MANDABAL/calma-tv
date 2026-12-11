@@ -147,6 +147,7 @@ function staticChecks() {
     (await page.$$eval('#themes .th', els => els.length)) === 13);
   await key('ArrowDown'); await key('ArrowRight', 2); await key('Enter');
   check('elegir un paisaje pone la foto de fondo', await page.$eval('#photo', el => el.className.indexOf('on') !== -1 && el.style.backgroundImage.indexOf('lago.jpg') !== -1));
+  check('el paisaje de fondo tiene paneo (Ken Burns)', await page.$eval('#photo', el => el.className.indexOf('anim') !== -1));
   check('y se ve el crédito de la foto', (await page.textContent('#themes .foot')).indexOf('Chensiyuan') !== -1);
   await shot('02b-fondos.png');
   await key('ArrowLeft'); await key('ArrowUp'); await key('Enter');
@@ -213,7 +214,7 @@ function staticChecks() {
   log = await mock('/__log');
   const off = log.filter(e => e.ws === 10).pop();
   check('y se puede desactivar (vuelve al menú de TizenBrew)', off && off.payload.module === '', off);
-  await key('ArrowDown', 3); await key('Enter');
+  await key('ArrowDown', 4); await key('Enter');
   check('panel de privacidad abierto', await page.$eval('#privacy', el => el.className.indexOf('open') !== -1));
   await shot('07-privacidad.png');
   await key('Escape');
@@ -227,6 +228,18 @@ function staticChecks() {
   await key('Escape');
   await key('Escape');
   check('Atrás cierra ajustes', await page.$eval('#settings', el => el.className.indexOf('open') === -1));
+
+  console.log('Animaciones:');
+  check('Animaciones activadas por defecto', (await page.evaluate(() => window.__calma.store().noAnim)) === false);
+  // Abrir una app desde la rejilla: sale la transición (la baldosa crece y la pantalla se oscurece).
+  await page.evaluate(() => window.__calma.focus('app:3201907018807'));
+  await key('Enter');
+  check('al abrir una app sale la transición', await page.$eval('#launchfx', el => el.className === 'on'));
+  check('la transición muestra la baldosa de esa app', await page.$eval('#lxcard', el => !!el.querySelector('.face')));
+  await shot('02c-abrir.png');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  check('al volver de la app el velo se quita', await page.$eval('#launchfx', el => el.className === ''));
+  await mock('/__reset', {});
 
   console.log('Persistencia:');
   for (const [label, cfg] of [['módulos llegan antes que las apps', { apiDelay: 700 }], ['apps llegan antes que los módulos', { wsDelay: 700 }]]) {

@@ -21,7 +21,7 @@ var fs = require('fs');
 var tls = require('tls');
 var crypto = require('crypto');
 
-var VERSION = '1.4.0';
+var VERSION = '1.4.1';
 var PORT = 8093;
 var SDB_HOST = '127.0.0.1';
 var SDB_PORT = 26101;

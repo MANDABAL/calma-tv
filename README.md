@@ -18,6 +18,9 @@ como módulo de [TizenBrew](https://github.com/reisxd/TizenBrew).
 - **Fondos**: 4 colores (Noche, Grafito, Aurora, Atardecer) y 8 **paisajes** (montañas, lagos,
   costa…), con «Paisaje del día» que cambia solo. Las fotos son de Wikimedia Commons
   (créditos en [`app/bg/CREDITOS.md`](app/bg/CREDITOS.md)). Reloj y fecha.
+- **Animaciones**: el paisaje de fondo respira (paneo lento tipo Ken Burns) y al abrir una app
+  la baldosa crece mientras la pantalla se funde a oscuro. Se pueden apagar en Ajustes →
+  Animaciones si la tele va justa.
 - Punto verde en las apps abiertas en segundo plano.
 - Opción para que **TizenBrew abra Calma directamente**.
 - Guía de **privacidad** de la tele (cómo apagar el ACR y los anuncios por intereses).
@@ -87,7 +90,7 @@ Necesitas TizenBrew funcionando en la tele.
 cd dev
 npm install
 node mock-tv.js        # tele simulada: API de Samsung + servicio de TizenBrew
-node test.js           # 102 comprobaciones con Chromium + capturas en dev/shots/
+node test.js           # 107 comprobaciones con Chromium + capturas en dev/shots/
 ```
 Abre `http://127.0.0.1:8081/module/gh%2FMANDABAL%2Fcalma-tv/app/index.html` en el navegador
 para verlo (teclas 1-4 = botones de colores, Esc = Atrás).

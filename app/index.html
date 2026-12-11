@@ -18,7 +18,10 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 .bg-noche{background:radial-gradient(1500px 820px at 50% -18%,#1c2c50 0%,rgba(28,44,80,0) 68%),linear-gradient(180deg,#0a1020 0%,#070a14 58%,#04060b 100%)}
 .bg-grafito{background:radial-gradient(1500px 820px at 50% -18%,#3a3c43 0%,rgba(58,60,67,0) 68%),linear-gradient(180deg,#1b1c20 0%,#121316 58%,#0b0b0d 100%)}
 .bg-aurora{background:radial-gradient(1000px 620px at 10% -8%,rgba(24,150,134,.58) 0%,rgba(24,150,134,0) 70%),radial-gradient(1100px 720px at 88% 6%,rgba(92,56,182,.52) 0%,rgba(92,56,182,0) 70%),linear-gradient(180deg,#07151b 0%,#060a12 62%,#04060a 100%)}
-.bg-photo{background-size:cover;background-position:center}
+.bg-photo{background-size:cover;background-position:center;transform-origin:50% 50%;will-change:transform}
+/* Paneo lento (Ken Burns): la foto respira, sin mover el degradado de arriba */
+.bg-photo.on.anim{animation:kenburns 48s ease-in-out infinite alternate}
+@keyframes kenburns{0%{transform:scale(1.06) translate(-1.1%,-0.6%)}100%{transform:scale(1.14) translate(1.1%,0.6%)}}
 .bg-photo:after{content:"";position:absolute;left:0;top:0;width:1920px;height:1080px;
   background:linear-gradient(180deg,rgba(0,0,0,.52) 0%,rgba(0,0,0,.2) 30%,rgba(0,0,0,.32) 52%,rgba(0,0,0,.74) 100%)}
 .bg-atardecer{background:radial-gradient(1100px 660px at 82% -12%,rgba(206,98,40,.58) 0%,rgba(206,98,40,0) 70%),radial-gradient(1000px 720px at -4% 26%,rgba(128,36,88,.48) 0%,rgba(128,36,88,0) 70%),linear-gradient(180deg,#180c0c 0%,#0f0708 62%,#080405 100%)}
@@ -87,6 +90,14 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 .tile.picked{z-index:4;animation:jiggle .34s ease-in-out infinite alternate}
 .tile.picked:before{box-shadow:inset 0 0 0 3px #fff}
 @keyframes jiggle{0%{transform:translateY(-12px) scale(1.16) rotate(-1.4deg)}100%{transform:translateY(-12px) scale(1.16) rotate(1.4deg)}}
+
+/* Transición al abrir una app: la baldosa crece hacia ti y la pantalla se oscurece */
+#launchfx{position:absolute;left:0;top:0;width:1920px;height:1080px;z-index:45;display:none;background:rgba(5,7,12,0)}
+#launchfx.on{display:block;animation:lxveil .55s ease forwards}
+@keyframes lxveil{to{background:rgba(5,7,12,.9)}}
+#launchfx .tile{position:absolute;left:810px;top:450px;transform-origin:50% 50%}
+#launchfx.on .tile{animation:lxzoom .55s cubic-bezier(.3,.68,.32,1) forwards}
+@keyframes lxzoom{0%{transform:scale(1);opacity:0}16%{opacity:1}100%{transform:scale(3.4);opacity:0}}
 
 /* Menú contextual (cristal) */
 #menu{position:absolute;z-index:20;width:380px;padding:12px;border-radius:32px;background:#2e3038;
@@ -207,6 +218,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   <div id="gridclip"><div id="grid"></div></div>
   <div id="menu"></div>
 
+  <div id="launchfx"><div class="tile" id="lxcard"></div></div>
   <div id="scrim"></div>
   <div id="settings" class="panel"></div>
   <div id="control" class="panel"></div>
@@ -219,7 +231,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 (function () {
   'use strict';
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.4.1';
   var API = 'http://127.0.0.1:8001/api/v2';
   var WS_URL = 'ws://127.0.0.1:8081';
   var SERVICE = 'http://127.0.0.1:8093';   // servicio de Calma (service/service.js), lo arranca TizenBrew
@@ -372,6 +384,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     if (!Array.isArray(s.known)) s.known = [];
     if (!s.theme) s.theme = 'noche';
     s.autolaunch = !!s.autolaunch;
+    s.noAnim = !!s.noAnim;
     if (!s.cache || !Array.isArray(s.cache.apps)) s.cache = null;
     if (!s.folders || typeof s.folders !== 'object') s.folders = {};
     if (!s.used || typeof s.used !== 'object') s.used = {};
@@ -896,10 +909,26 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     }, Promise.resolve(false));
   }
 
+  // Animación al abrir una app: la baldosa crece y la pantalla se funde a oscuro.
+  function showLaunchFx(it) {
+    if (store.noAnim || it.kind === 'folder') return;
+    var c = $('lxcard');
+    c.className = 'tile'; c.innerHTML = tileHTML(it);
+    var fx = $('launchfx');
+    fx.className = ''; void fx.offsetWidth; fx.className = 'on';
+  }
+  function hideLaunchFx() { $('launchfx').className = ''; }
+  // Al volver de una app (Atrás), Calma sigue viva: quita el velo para no quedarse en negro.
+  function onReturn() { hideLaunchFx(); }
+  window.addEventListener('focus', onReturn);
+  window.addEventListener('pageshow', onReturn);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) onReturn(); });
+
   function launch(it) {
     if (it.kind === 'folder') return openFolder(it.fid);
     markUsed(it.key);
     if (it.kind === 'module') return launchModule(it);
+    showLaunchFx(it);
     toast('Abriendo ' + it.name + '…');
     var log = [];
     lastLaunch = { name: it.name, id: it.appId, at: new Date(), log: log, ok: null };
@@ -909,7 +938,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       return ok ? true : launchViaTizen(it, log);
     }).then(function (ok) {
       lastLaunch.ok = ok;
-      if (!ok) toast('No se pudo abrir ' + it.name + ' (' + log.join(' · ') + ')', true);
+      if (!ok) { hideLaunchFx(); toast('No se pudo abrir ' + it.name + ' (' + log.join(' · ') + ')', true); }
     });
   }
 
@@ -1058,7 +1087,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   function launchModule(it) {
     var mod = it.module;
     registerKeys(mod.keys);
-    if (!wsSend({ type: EV.LaunchModule, payload: mod })) { toast('TizenBrew no responde. Ábrelo de nuevo.', true); return; }
+    if (!wsSend({ type: EV.LaunchModule, payload: mod })) { hideLaunchFx(); toast('TizenBrew no responde. Ábrelo de nuevo.', true); return; }
+    showLaunchFx(it);
     toast('Abriendo ' + it.name + (it.tt ? ' sin anuncios…' : '…'));
     if (!mod.evaluateScriptOnDocumentStart) go(mod.appPath);
   }
@@ -1366,7 +1396,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       bgs[i].className = 'bg bg-' + bgs[i].getAttribute('data-theme') + (on ? ' on' : '');
     }
     var el = $('photo');
-    if (ph) { el.style.backgroundImage = 'url(' + bgUrl(ph.id + '.jpg') + ')'; el.className = 'bg bg-photo on'; }
+    if (ph) { el.style.backgroundImage = 'url(' + bgUrl(ph.id + '.jpg') + ')'; el.className = 'bg bg-photo on' + (store.noAnim ? '' : ' anim'); }
     else el.className = 'bg bg-photo';
     if (!found) { store.theme = 'noche'; applyTheme(); }
   }
@@ -1417,6 +1447,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     return [
       { id: 'autolaunch', label: 'Abrir Calma al abrir TizenBrew', v: store.autolaunch ? 'Sí' : 'No' },
       { id: 'theme', label: 'Fondo', v: themeName() },
+      { id: 'anim', label: 'Animaciones', v: store.noAnim ? 'No' : 'Sí' },
       { id: 'edit', label: 'Ordenar y ocultar apps', v: '›' },
       { id: 'privacy', label: 'Privacidad de la tele', v: '›' },
       { id: 'reload', label: 'Volver a buscar apps', v: '›' },
@@ -1450,6 +1481,10 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       store.autolaunch = want; saveStore(); renderSettings();
       toast(want ? 'TizenBrew abrirá Calma directamente' : 'TizenBrew volverá a abrir su menú');
     } else if (id === 'theme') { openThemes(); }
+    else if (id === 'anim') {
+      store.noAnim = !store.noAnim; saveStore(); applyTheme(); renderSettings();
+      toast(store.noAnim ? 'Animaciones desactivadas' : 'Animaciones activadas');
+    }
     else if (id === 'edit') { closeSettings(); setEdit(true); }
     else if (id === 'privacy') { openPrivacy(); }
     else if (id === 'diag') { pingService().then(openDiag, openDiag); }
