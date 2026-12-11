@@ -51,6 +51,11 @@ function staticChecks() {
     };
   });
   await ctx.route('https://youtube.com/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>YOUTUBE TV SIMULADO</body></html>' }));
+  // Las fotos de fondo vienen de jsDelivr: en la prueba (sin internet) se sirven desde app/bg.
+  await ctx.route(/cdn\.jsdelivr\.net\/.*\/app\/bg\//, route => {
+    const f = require('path').join(__dirname, '..', 'app', 'bg', route.request().url().split('/app/bg/')[1]);
+    if (require('fs').existsSync(f)) route.fulfill({ path: f, contentType: 'image/jpeg' }); else route.fulfill({ status: 404, body: '' });
+  });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -138,8 +143,24 @@ function staticChecks() {
   check('arriba del todo → barra (Ordenar)', (await title()) === 'Ordenar');
   await shot('02-barra.png');
   await key('ArrowRight'); await key('Enter');
-  check('fondo cambia a Grafito', await page.$eval('.bg-grafito', el => el.className.indexOf('on') !== -1));
+  check('Fondo abre el selector con miniaturas', (await page.evaluate(() => window.__calma.ui.zone)) === 'themes' &&
+    (await page.$$eval('#themes .th', els => els.length)) === 13);
+  await key('ArrowDown'); await key('ArrowRight', 2); await key('Enter');
+  check('elegir un paisaje pone la foto de fondo', await page.$eval('#photo', el => el.className.indexOf('on') !== -1 && el.style.backgroundImage.indexOf('lago.jpg') !== -1));
+  check('y se ve el crédito de la foto', (await page.textContent('#themes .foot')).indexOf('Chensiyuan') !== -1);
+  await shot('02b-fondos.png');
+  await key('ArrowLeft'); await key('ArrowUp'); await key('Enter');
+  check('fondo cambia a Grafito', await page.$eval('.bg-grafito', el => el.className.indexOf('on') !== -1) &&
+    await page.$eval('#photo', el => el.className.indexOf('on') === -1));
   check('fondo guardado', (await page.evaluate(() => window.__calma.store().theme)) === 'grafito');
+  await key('Escape');
+  check('Atrás cierra el selector y vuelve a la barra', (await page.evaluate(() => window.__calma.ui.zone)) === 'bar' && (await title()) === 'Fondo');
+
+  console.log('Logos:');
+  check('Netflix usa el icono que la tele tiene de la app', await page.$eval('[data-key="app:3201907018807"] .face', el => el.className.indexOf('haslogo') !== -1));
+  check('sin icono en la tele: logo dibujado (Spotify)', await page.$eval('[data-key="app:3201606009684"]', el => !!el.querySelector('.glyph svg') && !el.querySelector('.logo')));
+  check('sin logo conocido: el nombre en grande (Prime Video)', await page.$eval('[data-key="app:3201910019365"] .name', el => el.textContent === 'Prime Video'));
+  check('servicio: /iconinfo dice de dónde salió', (await (await fetch('http://127.0.0.1:8093/iconinfo?id=RN1MCdNq8t.Netflix')).json()).how === 'carpeta del paquete');
 
   console.log('Modo ordenar:');
   await key('ArrowLeft'); await key('Enter');
@@ -201,7 +222,7 @@ function staticChecks() {
   const diag = await page.textContent('#privacy');
   check('Diagnóstico: el servicio no ha tenido errores', /Errores del servicio\s*ninguno/.test(diag), diag.slice(0, 600));
   check('panel de Diagnóstico con el último intento', diag.indexOf('Diagnóstico') !== -1 && diag.indexOf('Netflix') !== -1 && diag.indexOf('sin respuesta') !== -1, diag.slice(0, 300));
-  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.3\.2 · 13 apps/.test(diag), diag.slice(0, 400));
+  check('Diagnóstico muestra el servicio activo', new RegExp('Servicio de Calma\\s*activo ' + require('../package.json').version.replace(/\./g, '\\.') + ' · 13 apps').test(diag), diag.slice(0, 400));
   await shot('08-diagnostico.png');
   await key('Escape');
   await key('Escape');

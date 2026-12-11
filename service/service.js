@@ -9,6 +9,8 @@
 //   (sin "abrir al encender": relanzar TizenBrew por su cuenta lo dejaba en bucle, ver abajo)
 //   GET /close?id=<tienda>&tid=<interno> -> { ok, via, out }     cerrar una app (y comprobarlo)
 //   GET /key?k=KEY_POWER      -> { ok, via, out }                tecla del mando (apagar, volumen…)
+//   GET /icon?id=<interno>    -> imagen del icono que la tele tiene de esa app (404 si no se puede leer)
+//   GET /iconinfo?id=         -> { ok, path, how }               de dónde salió (para Diagnóstico)
 //
 'use strict';
 
@@ -19,7 +21,7 @@ var fs = require('fs');
 var tls = require('tls');
 var crypto = require('crypto');
 
-var VERSION = '1.3.2';
+var VERSION = '1.4.0';
 var PORT = 8093;
 var SDB_HOST = '127.0.0.1';
 var SDB_PORT = 26101;
@@ -264,6 +266,59 @@ function sendKey(key, done) {
   });
 }
 
+// ---------- Iconos de las apps instaladas (los que usa la propia tele) ----------
+var APPS_ROOTS = ((typeof process !== 'undefined' && process.env && process.env.CALMA_APPS_ROOT) || '/opt/usr/apps,/opt/usr/globalapps,/usr/apps').split(',');
+var iconCache = {};   // id -> { path, how } o { path: null, how: motivo }
+function findIcon(id) {
+  if (iconCache[id]) return iconCache[id];
+  var r = { path: null, how: '' };
+  // 1) La API de Tizen sabe la ruta del icono (si este servicio tiene permiso para preguntarlo).
+  try {
+    if (typeof tizen !== 'undefined' && tizen.application && tizen.application.getAppInfo) {
+      var info = tizen.application.getAppInfo(id);
+      if (info && info.iconPath) {
+        var ip = String(info.iconPath).replace(/^file:\/\//, '');
+        if (fs.existsSync(ip) && fs.statSync(ip).size > 0) { r = { path: ip, how: 'getAppInfo' }; iconCache[id] = r; return r; }
+        r.how = 'getAppInfo: ' + ip + ' no legible';
+      }
+    }
+  } catch (e) { r.how = 'getAppInfo: ' + (e.name || e.message); }
+  // 2) Buscar en la carpeta del paquete el PNG/JPG más grande con "icon" o el nombre de la app.
+  var pkg = id.split('.')[0], appName = (id.split('.')[1] || '').toLowerCase(), best = null, bestSize = 0, seen = 0;
+  function walk(dir, depth) {
+    if (depth > 4 || seen > 400) return;
+    var names;
+    try { names = fs.readdirSync(dir); } catch (e) { return; }
+    names.forEach(function (n) {
+      var full = dir + '/' + n, st;
+      seen++;
+      try { st = fs.statSync(full); } catch (e) { return; }
+      if (st.isDirectory()) { if (!/^(lib|bin|data|cache|\.)/i.test(n)) walk(full, depth + 1); return; }
+      if (!/\.(png|jpe?g)$/i.test(n) || st.size > 3000000) return;
+      var ln = n.toLowerCase();
+      if (ln.indexOf('icon') === -1 && (!appName || ln.indexOf(appName) === -1)) return;
+      if (st.size > bestSize) { best = full; bestSize = st.size; }
+    });
+  }
+  for (var i = 0; i < APPS_ROOTS.length && !best; i++) {
+    var base = APPS_ROOTS[i] + '/' + pkg;
+    try { if (fs.existsSync(base)) walk(base, 0); else continue; } catch (e) { continue; }
+  }
+  if (best) r = { path: best, how: 'carpeta del paquete' };
+  else r.how = (r.how ? r.how + ' · ' : '') + 'sin icono legible en ' + APPS_ROOTS.join(', ');
+  iconCache[id] = r;
+  return r;
+}
+function sendIcon(res, id) {
+  var r = findIcon(id);
+  if (!r.path) { res.writeHead(404, { 'Access-Control-Allow-Origin': '*' }); return res.end(); }
+  fs.readFile(r.path, guard(function (err, data) {
+    if (err) { iconCache[id] = { path: null, how: 'no se pudo leer ' + r.path + ': ' + (err.code || err.message) }; res.writeHead(404, { 'Access-Control-Allow-Origin': '*' }); return res.end(); }
+    res.writeHead(200, { 'Content-Type': /\.png$/i.test(r.path) ? 'image/png' : 'image/jpeg', 'Cache-Control': 'max-age=604800', 'Access-Control-Allow-Origin': '*' });
+    res.end(data);
+  }));
+}
+
 function send(res, obj) {
   if (res.headersSent || res.finished) return;
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
@@ -284,6 +339,12 @@ var server = http.createServer(guard(function (req, res) {
     var cid = String(q.query.id || ''), ctid = String(q.query.tid || '');
     if (!/^[A-Za-z0-9._-]+$/.test(cid) || (ctid && !/^[A-Za-z0-9._-]+$/.test(ctid))) return send(res, { ok: false, out: 'id no válido' });
     return closeApp(cid, ctid, function (r) { send(res, r); });
+  }
+  if (q.pathname === '/icon' || q.pathname === '/iconinfo') {
+    var iid = String(q.query.id || '');
+    if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9._-]+$/.test(iid)) { res.writeHead(400, { 'Access-Control-Allow-Origin': '*' }); return res.end(); }
+    if (q.pathname === '/iconinfo') { var fi = findIcon(iid); return send(res, { ok: !!fi.path, path: fi.path, how: fi.how }); }
+    return sendIcon(res, iid);
   }
   if (q.pathname === '/key') {
     var k = String(q.query.k || '');

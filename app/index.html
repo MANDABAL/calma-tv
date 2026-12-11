@@ -18,6 +18,9 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 .bg-noche{background:radial-gradient(1500px 820px at 50% -18%,#1c2c50 0%,rgba(28,44,80,0) 68%),linear-gradient(180deg,#0a1020 0%,#070a14 58%,#04060b 100%)}
 .bg-grafito{background:radial-gradient(1500px 820px at 50% -18%,#3a3c43 0%,rgba(58,60,67,0) 68%),linear-gradient(180deg,#1b1c20 0%,#121316 58%,#0b0b0d 100%)}
 .bg-aurora{background:radial-gradient(1000px 620px at 10% -8%,rgba(24,150,134,.58) 0%,rgba(24,150,134,0) 70%),radial-gradient(1100px 720px at 88% 6%,rgba(92,56,182,.52) 0%,rgba(92,56,182,0) 70%),linear-gradient(180deg,#07151b 0%,#060a12 62%,#04060a 100%)}
+.bg-photo{background-size:cover;background-position:center}
+.bg-photo:after{content:"";position:absolute;left:0;top:0;width:1920px;height:1080px;
+  background:linear-gradient(180deg,rgba(0,0,0,.52) 0%,rgba(0,0,0,.2) 30%,rgba(0,0,0,.32) 52%,rgba(0,0,0,.74) 100%)}
 .bg-atardecer{background:radial-gradient(1100px 660px at 82% -12%,rgba(206,98,40,.58) 0%,rgba(206,98,40,0) 70%),radial-gradient(1000px 720px at -4% 26%,rgba(128,36,88,.48) 0%,rgba(128,36,88,0) 70%),linear-gradient(180deg,#180c0c 0%,#0f0708 62%,#080405 100%)}
 
 /* Estante superior: toma el color de la app enfocada */
@@ -131,6 +134,28 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 #toast.error{background:rgba(150,32,42,.88)}
 .panel.open ~ #toast{left:540px;max-width:960px}
 
+/* Logos */
+.tile .logo{position:absolute;left:50%;top:50%;max-width:210px;max-height:124px;transform:translate(-50%,-50%);border-radius:14px;opacity:0;transition:opacity .25s}
+.face.haslogo .logo{opacity:1}
+.face.haslogo .name,.face.haslogo .glyph,.face.haslogo .gname{display:none}
+.tile .glyph{position:absolute;left:0;right:0;top:30px;height:76px;text-align:center}
+.tile .glyph svg{display:inline-block;width:76px;height:76px;fill:currentColor;stroke:none}
+.tile .gname{position:absolute;left:14px;right:14px;bottom:16px;text-align:center;font-size:25px;font-weight:600;letter-spacing:-.2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.94}
+
+/* Selector de fondo */
+.thgrid{margin:0 52px;font-size:0}
+.th{display:inline-block;vertical-align:top;width:186px;margin:0 6px 14px;font-size:20px;text-align:center;color:rgba(236,239,246,.8)}
+.th .tp{position:relative;width:186px;height:104px;border-radius:16px;overflow:hidden;background-size:cover;background-position:center;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.th .tp.bg-noche,.th .tp.bg-grafito,.th .tp.bg-aurora,.th .tp.bg-atardecer{position:relative;opacity:1;width:186px;height:104px;background-size:186px 104px}
+.th .tn{margin-top:8px;height:26px;line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th .ck{position:absolute;right:8px;top:8px;width:30px;height:30px;border-radius:15px;background:#fff;color:#111216;display:none}
+.th .ck svg{width:20px;height:20px;margin:5px}
+.th.cur .ck{display:block}
+.th.focus .tp{transform:scale(1.08);box-shadow:inset 0 0 0 3px #fff,0 14px 26px rgba(0,0,0,.45)}
+.th.focus{color:#fff}
+
 /* Carpetas */
 .tile.folder .face{background:rgba(255,255,255,.13)!important;background-image:linear-gradient(155deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.06) 100%)!important}
 .mini{position:absolute;width:74px;height:40px;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
@@ -170,6 +195,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   <div class="bg bg-grafito" data-theme="grafito"></div>
   <div class="bg bg-aurora" data-theme="aurora"></div>
   <div class="bg bg-atardecer" data-theme="atardecer"></div>
+  <div class="bg bg-photo" id="photo"></div>
   <div id="hero"><div class="glow" id="glowA"></div><div class="glow" id="glowB"></div></div>
   <div class="vignette"></div>
 
@@ -184,6 +210,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   <div id="scrim"></div>
   <div id="settings" class="panel"></div>
   <div id="control" class="panel"></div>
+  <div id="themes" class="panel"></div>
   <div id="privacy" class="panel"></div>
   <div id="toast"></div>
 </div>
@@ -192,7 +219,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 (function () {
   'use strict';
 
-  var VERSION = '1.3.2';
+  var VERSION = '1.4.0';
   var API = 'http://127.0.0.1:8001/api/v2';
   var WS_URL = 'ws://127.0.0.1:8081';
   var SERVICE = 'http://127.0.0.1:8093';   // servicio de Calma (service/service.js), lo arranca TizenBrew
@@ -210,6 +237,26 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     { id: 'noche', name: 'Noche' }, { id: 'grafito', name: 'Grafito' },
     { id: 'aurora', name: 'Aurora' }, { id: 'atardecer', name: 'Atardecer' }
   ];
+  // Paisajes de Wikimedia Commons (créditos completos en app/bg/CREDITOS.md)
+  var PHOTOS = [{"id": "lago", "name": "Lago Louise", "credit": "Chensiyuan · CC BY-SA 4.0 · Wikimedia Commons"}, {"id": "montana", "name": "Flatirons al amanecer", "credit": "Tyler Cipriani · CC BY-SA 4.0 · Wikimedia Commons"}, {"id": "rio", "name": "Amanecer en el Amazonas", "credit": "RodrigoErse · CC BY-SA 4.0 · Wikimedia Commons"}, {"id": "anochecer", "name": "Lago de montaña en Escocia", "credit": "Michal Klajban · CC BY-SA 4.0 · Wikimedia Commons"}, {"id": "nubes", "name": "Mar de nubes", "credit": "Dmytro Balkhovitin · CC BY-SA 4.0 · Wikimedia Commons"}, {"id": "playa", "name": "Playa negra de Kaikoura", "credit": "Michal Klajban · CC BY-SA 4.0 · Wikimedia Commons"}, {"id": "costa", "name": "Costa de Point Reyes", "credit": "King of Hearts · CC BY-SA 4.0 · Wikimedia Commons"}, {"id": "isla", "name": "Stromboli", "credit": "Carsten Steger · CC BY-SA 4.0 · Wikimedia Commons"}];
+  // Logos: Simple Icons (CC0, simpleicons.org). Las marcas son de sus dueños; solo identifican la app.
+  var GLYPH = {
+      "Netflix": "m5.398 0 8.348 23.602c2.346.059 4.856.398 4.856.398L10.113 0H5.398zm8.489 0v9.172l4.715 13.33V0h-4.715zM5.398 1.5V24c1.873-.225 2.81-.312 4.715-.398V14.83L5.398 1.5z",
+      "HBO Max": "M3.784 8.716c-.655 0-1.32.29-2.173.946v-.78H0v6.236h1.715V11.24c.749-.592 1.091-.78 1.372-.78.333 0 .551.209.551.729v3.928h1.715V11.23c.748-.582 1.081-.769 1.372-.769.333 0 .55.208.55.728v3.928H8.99v-4.53c0-1.403-.8-1.871-1.57-1.871-.654 0-1.32.27-2.192.936-.28-.697-.894-.936-1.444-.936zm8.689 0c-1.705 0-3.118 1.466-3.118 3.284 0 1.82 1.413 3.285 3.118 3.285.842 0 1.57-.312 2.131-.988v.82h1.632V8.883h-1.632v.822c-.561-.676-1.29-.988-2.131-.988zm4.064.166c.707 1.102 1.507 2.09 2.443 3.077a26.593 26.593 0 0 0-2.443 3.16h2.069a13.603 13.603 0 0 1 1.673-2.183 14.067 14.067 0 0 1 1.632 2.182H24a25.142 25.142 0 0 0-2.432-3.16A23.918 23.918 0 0 0 24 8.883h-2.047a14.65 14.65 0 0 1-1.674 2.11 13.357 13.357 0 0 1-1.674-2.11zm-3.804 1.279c1.018 0 1.84.82 1.84 1.84a1.837 1.837 0 0 1-1.84 1.839c-1.019 0-1.84-.82-1.84-1.84 0-1.018.821-1.84 1.84-1.84zm0 .415c-.78 0-1.414.633-1.414 1.423s.634 1.424 1.413 1.424c.78 0 1.414-.634 1.414-1.424s-.634-1.424-1.414-1.424z",
+      "Max": "M1.769 0A1.77 1.77 0 0 0 0 1.769V22.23A1.77 1.77 0 0 0 1.769 24H22.23A1.77 1.77 0 0 0 24 22.231V1.77A1.77 1.77 0 0 0 22.231 0zm12.485 3.28a4.301 4.301 0 0 1 4.3 4.302 4.301 4.301 0 0 1-1.993 3.63 6.085 6.085 0 0 1 1.054 3.422 6.085 6.085 0 0 1-6.085 6.085 6.085 6.085 0 0 1-6.085-6.085 6.085 6.085 0 0 1 4.66-5.916 4.301 4.301 0 0 1-.152-1.136 4.301 4.301 0 0 1 4.301-4.301zm0 1.849a2.453 2.453 0 0 0-2.453 2.453 2.453 2.453 0 0 0 2.453 2.453 2.453 2.453 0 0 0 2.453-2.453 2.453 2.453 0 0 0-2.453-2.453zm-2.724 5.268a4.237 4.237 0 0 0-4.237 4.237 4.237 4.237 0 0 0 4.237 4.237 4.237 4.237 0 0 0 4.237-4.237 4.237 4.237 0 0 0-4.237-4.237zm.032 2.54a1.781 1.781 0 1 1 0 3.562 1.781 1.781 0 0 1 0-3.562Z",
+      "Apple TV": "M20.57 17.735h-1.815l-3.34-9.203h1.633l2.02 5.987c.075.231.273.9.586 2.012l.297-.997.33-1.006 2.094-6.004H24zm-5.344-.066a5.76 5.76 0 0 1-1.55.207c-1.23 0-1.84-.693-1.84-2.087V9.646h-1.063V8.532h1.121V7.081l1.476-.602v2.062h1.707v1.113H13.38v5.805c0 .446.074.75.214.932.14.182.396.264.75.264.207 0 .495-.041.883-.115zm-7.29-5.343c.017 1.764 1.55 2.358 1.567 2.366-.017.042-.248.842-.808 1.658-.487.71-.99 1.418-1.79 1.435-.783.016-1.03-.462-1.93-.462-.89 0-1.17.445-1.913.478-.758.025-1.344-.775-1.838-1.484-.998-1.451-1.765-4.098-.734-5.88.51-.89 1.426-1.451 2.416-1.46.75-.016 1.468.512 1.93.512.461 0 1.327-.627 2.234-.536.38.016 1.452.157 2.136 1.154-.058.033-1.278.743-1.27 2.219M6.468 7.988c.404-.495.685-1.18.61-1.864-.585.025-1.294.388-1.723.883-.38.437-.71 1.138-.619 1.806.652.05 1.328-.338 1.732-.825Z",
+      "Plex": "M3.987 8.409c-.96 0-1.587.28-2.12.933v-.72H0v8.88s.038.018.127.037c.138.03.821.187 1.331-.249.441-.377.542-.814.542-1.318v-1.283c.533.573 1.147.813 2 .813 1.84 0 3.253-1.493 3.253-3.48 0-2.12-1.36-3.613-3.266-3.613Zm16.748 5.595.406.591c.391.614.894.906 1.492.908.621-.012 1.064-.562 1.226-.755 0 0-.307-.27-.686-.72-.517-.614-1.214-1.755-1.24-1.803l-1.198 1.779Zm-3.205-1.955c0-2.08-1.52-3.64-3.52-3.64s-3.467 1.587-3.467 3.573a3.48 3.48 0 0 0 3.507 3.52c1.413 0 2.626-.84 3.253-2.293h-2.04l-.093.093c-.427.4-.72.533-1.227.533-.787 0-1.373-.506-1.453-1.266h4.986c.04-.214.054-.307.054-.52Zm-7.671-.219c0 .769.11 1.701.868 2.722l.056.069c-.306.526-.742.88-1.248.88-.399 0-.814-.211-1.138-.579a2.177 2.177 0 0 1-.538-1.441V6.409H9.86l-.001 5.421Zm9.283 3.46h-2.39l2.247-3.332-2.247-3.335h2.39l2.248 3.335-2.248 3.332Zm1.593-1.286Zm-17.162-.342c-.933 0-1.68-.773-1.68-1.72s.76-1.666 1.68-1.666c.92 0 1.68.733 1.68 1.68 0 .946-.733 1.706-1.68 1.706Zm18.361-1.974L24 8.622h-2.391l-.87 1.293 1.195 1.773Zm-9.404-.466c.16-.706.72-1.133 1.493-1.133.773 0 1.373.467 1.507 1.133h-3Z",
+      "Spotify": "M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z",
+      "YouTube": "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z",
+      "DAZN": "M14.774 8.291l.772-2.596.79 2.596zm3.848 2.268l-2.025-6.128c-.045-.135-.097-.224-.154-.266-.059-.041-.152-.063-.28-.063h-1.12a.485.485 0 0 0-.284.068c-.06.045-.11.132-.149.261l-2.045 6.128c-.025.032-.038.096-.038.192 0 .149.09.223.27.223h.84c.076 0 .139-.003.187-.01a.207.207 0 0 0 .116-.048.326.326 0 0 0 .077-.116c.022-.051.046-.119.072-.202l.318-1.071h2.306l.327 1.051c.026.09.051.16.077.213a.395.395 0 0 0 .087.12c.031.028.07.047.114.053h.002c.045.006.103.01.173.01h.897c.18 0 .27-.074.27-.223a.59.59 0 0 0-.005-.09.878.878 0 0 0-.036-.108l.003.006zm-.994 2.467h-.646c-.168 0-.279.024-.333.072-.055.049-.082.147-.082.295v3.638l-1.91-3.647c-.076-.155-.152-.253-.226-.295-.074-.041-.204-.063-.39-.063h-.599c-.167 0-.278.025-.332.073-.055.048-.082.147-.082.294v6.138c0 .148.025.246.077.294.052.048.16.072.328.072h.656c.167 0 .278-.024.332-.072.055-.048.082-.146.082-.294v-3.648l1.91 3.657c.077.155.152.253.227.295.073.042.204.062.39.062h.598c.167 0 .278-.024.333-.072.054-.048.082-.146.082-.294v-6.138c0-.148-.028-.246-.082-.294-.055-.048-.166-.073-.333-.073zm3.203-.581l1.665 1.665v8.385H1.505V14.11l1.663-1.664a.63.63 0 0 0 0-.89L1.504 9.891V1.505h20.991v8.384l-1.665 1.666a.63.63 0 0 0 0 .89zM24 0H0v10.613L1.387 12 0 13.387V24h24V13.387L22.613 12 24 10.613zM10.67 18.469H7.96l2.855-4.014a.67.67 0 0 0 .087-.155.425.425 0 0 0 .019-.135v-.772c0-.148-.028-.246-.082-.294-.055-.048-.166-.073-.334-.073H6.382c-.149 0-.245.028-.29.082-.045.055-.068.169-.068.343v.58c0 .172.023.287.068.341.045.055.141.083.29.083h2.545L6.11 18.469a.438.438 0 0 0-.107.27v.792c0 .148.027.245.082.294.055.048.167.072.334.072h4.25c.148 0 .245-.027.29-.081.045-.055.068-.17.068-.344v-.579c0-.173-.023-.287-.068-.342-.045-.055-.142-.082-.29-.082zM9.408 8.233c0 .264-.017.484-.052.661-.036.177-.093.32-.174.43a.648.648 0 0 1-.318.231 1.523 1.523 0 0 1-.487.068h-.79v-4.17h.79c.366 0 .63.11.79.324.16.215.241.571.241 1.067v1.389zm1.38-2.789c-.225-.457-.533-.795-.921-1.013-.39-.219-.88-.328-1.47-.328H6.418c-.167 0-.278.024-.333.072-.054.049-.082.147-.082.294v6.138c0 .148.028.246.082.295.055.048.166.072.333.072h2.218c1.048 0 1.765-.447 2.15-1.342.09-.205.153-.413.188-.622a4.91 4.91 0 0 0 .054-.796V6.911c0-.367-.018-.656-.054-.868a2.2 2.2 0 0 0-.193-.612l.006.013z",
+      "Movistar Plus+": "M4.512 5.187c-1.113.018-3.165.567-4.102 4.401-.409 1.67-.567 3.413-.217 5.485.322 1.912.893 3.562 1.278 4.471.132.314.339.64.498.842.456.579 1.217.542 1.536.384.348-.172.748-.586.605-1.534-.07-.458-.272-1.127-.386-1.499-.349-1.141-.814-2.518-.854-3.5-.054-1.311.463-1.483.806-1.56.576-.126 1.06.508 1.52 1.303.548.949 1.488 2.63 2.255 3.915.692 1.16 1.97 2.401 4.02 2.316 2.091-.087 3.633-.886 4.427-3.402.594-1.882.999-3.289 1.651-4.729.75-1.657 1.75-2.543 2.592-2.272.782.25.977 1.016.986 2.14.009.996-.107 2.093-.196 2.898-.032.293-.09.881-.066 1.207.047.643.325 1.284 1.046 1.386.77.109 1.387-.506 1.633-1.25.098-.293.18-.742.225-1.06.226-1.608.284-2.689.183-4.333-.12-1.924-.495-3.678-1.152-5.196-.627-1.452-1.635-2.382-2.927-2.464-1.43-.091-3.072.86-3.934 2.704-.793 1.7-1.428 3.444-1.814 4.336-.39.903-.965 1.459-1.847 1.552-1.08.114-2.01-.67-2.692-1.79-.593-.975-1.77-2.832-2.4-3.456-.592-.584-1.267-1.317-2.674-1.295z",
+      "Crunchyroll": "M2.909 13.436C2.914 7.61 7.642 2.893 13.468 2.898c5.576.005 10.137 4.339 10.51 9.819q.021-.351.022-.706C24.007 5.385 18.64.006 12.012 0S.007 5.36 0 11.988 5.36 23.994 11.988 24q.412 0 .815-.027c-5.526-.338-9.9-4.928-9.894-10.538Zm16.284.155a4.1 4.1 0 0 1-4.095-4.103 4.1 4.1 0 0 1 2.712-3.855 8.95 8.95 0 0 0-4.187-1.037 9.007 9.007 0 1 0 8.997 9.016q-.001-.847-.15-1.651a4.1 4.1 0 0 1-3.278 1.63Z",
+      "Twitch": "M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z",
+      "Rakuten TV": "M23.277 21.3L3.939 24 .722 21.3h22.555zM7.6 19.276H3.939V0h6.052a6.653 6.653 0 0 1 6.65 6.646c0 2.234-1.108 4.204-2.799 5.418l5.418 7.211h-4.585l-4.486-5.979H7.6v5.98zm0-9.64h2.392a2.992 2.992 0 0 0 2.989-2.989 2.994 2.994 0 0 0-2.989-2.986H7.6v5.975z",
+      "Jellyfin": "M12 .002C8.826.002-1.398 18.537.16 21.666c1.56 3.129 22.14 3.094 23.682 0C25.384 18.573 15.177 0 12 0zm7.76 18.949c-1.008 2.028-14.493 2.05-15.514 0C3.224 16.9 9.92 4.755 12.003 4.755c2.081 0 8.77 12.166 7.759 14.196zM12 9.198c-1.054 0-4.446 6.15-3.93 7.189.518 1.04 7.348 1.027 7.86 0 .511-1.027-2.874-7.19-3.93-7.19z",
+      "Stremio": "M12 0a1.2 1.2 0 0 0-.85.354L.353 11.15c-.47.47-.47 1.227 0 1.697L11.15 23.647a1.2 1.2 0 0 0 1.7 0l10.797-10.8c.47-.47.47-1.226 0-1.696L12.85.354A1.2 1.2 0 0 0 12 0zm-1.674 7.586a.2.2 0 0 1 .002 0 .2.2 0 0 1 .129.04l5.729 4.214a.2.2 0 0 1 0 .323l-5.73 4.213a.2.2 0 0 1-.317-.16v-8.43a.2.2 0 0 1 .187-.2z"
+  };
+
 
   // Catálogo de apps. id = appId de Tizen (la API local de la tele usa el mismo).
   // Solo se muestran las que la tele confirma como instaladas.
@@ -351,7 +398,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   }
 
   var ui = {
-    zone: 'grid',          // grid | bar | recent | menu | settings | control | privacy
+    zone: 'grid',          // grid | bar | recent | menu | settings | control | privacy | themes
     folder: null,          // carpeta abierta
     folderReturn: 0,
     ri: 0,                 // índice en recientes
@@ -773,7 +820,9 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     return request(SERVICE + '/ping', null, 1500).then(function (r) {
       var d = parseJSON(r.text);
       if (!d || !d.ok) return false;
+      var first = !svc.ok;
       svc.ok = true; svc.version = d.version || ''; svc.errors = d.errors || [];
+      if (first && isReady) renderGrid();
       return true;
     }, function () { return false; });
   }
@@ -793,7 +842,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       }
       request(SERVICE + '/apps', null, 12000).then(function (r) {
         var d = parseJSON(r.text);
-        if (d && d.apps && d.apps.length) { svc.apps = d.apps; mapInternalIds(); }
+        if (d && d.apps && d.apps.length) { svc.apps = d.apps; mapInternalIds(); if (isReady) renderGrid(); }
       }, function () {});
     });
   }
@@ -1000,7 +1049,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     if (b.id === 'voldown') return sendTvKey('KEY_VOLDOWN', 'Bajando volumen');
     if (b.id === 'volup') return sendTvKey('KEY_VOLUP', 'Subiendo volumen');
     if (b.id === 'free') return freeMemory();
-    if (b.id === 'theme') { nextTheme(); return renderControl(); }
+    if (b.id === 'theme') return openThemes();
     if (b.id === 'settings') { closeControl(); return openSettings(); }
     if (b.id === 'tizenbrew') return goTizenBrew();
     if (b.id === 'diag') { ui.subFrom = 'control'; return pingService().then(openDiag, openDiag); }
@@ -1027,6 +1076,30 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     return c;
   }
 
+  // Logo oficial: el icono que la tele tiene de la app, servido por el servicio de Calma.
+  var logoState = {};      // id interno -> 'ok' | 'fail'
+  function logoId(it) {
+    if (!svc.ok || store.noLogos) return '';
+    if (it.kind === 'module') return it.tt ? '9Ur5IzDKqV.TizenYouTube' : '';
+    if (it.kind !== 'app') return '';
+    return it.tid || internalIds[it.appId] || (it.appId.indexOf('.') > 0 ? it.appId : '');
+  }
+  document.addEventListener('load', function (e) {
+    var t = e.target;
+    if (!t || t.className !== 'logo') return;
+    if (t.naturalWidth < 48) return markLogo(t, 'fail');   // iconos diminutos se ven peor que el logo dibujado
+    markLogo(t, 'ok');
+  }, true);
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.className === 'logo') markLogo(t, 'fail');
+  }, true);
+  function markLogo(img, state) {
+    logoState[img.getAttribute('data-tid')] = state;
+    if (state === 'ok') img.parentNode.className = 'face haslogo';
+    else if (img.parentNode) img.parentNode.removeChild(img);
+  }
+
   function folderHTML(it) {
     var mem = folderMembers(it.fid).filter(visibleKey).slice(0, 6), html = '';
     mem.forEach(function (k, i) {
@@ -1046,10 +1119,16 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     var size = len > 12 ? 30 : (len > 9 ? 35 : 41);
     var nameStyle = 'color:' + lk.fg + ';font-size:' + size + 'px' +
       (it.upper ? ';text-transform:uppercase;letter-spacing:4px;font-weight:800' : '');
-    return '<div class="face" style="background-color:' + lk.b + ';background-image:linear-gradient(155deg,' + lk.a + ' 0%,' + lk.b + ' 100%)">' +
+    var tid = logoId(it), glyph = GLYPH[it.name];
+    var label = glyph ?
+      '<div class="glyph" style="color:' + lk.fg + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + glyph + '"/></svg></div>' +
+      '<div class="gname" style="color:' + lk.fg + '">' + esc(it.name) + '</div>' :
+      '<div class="name" style="' + nameStyle + '">' + esc(it.name) + '</div>';
+    var logo = tid && logoState[tid] !== 'fail' ?
+      '<img class="logo" alt="" data-tid="' + esc(tid) + '" src="' + SERVICE + '/icon?id=' + encodeURIComponent(tid) + '">' : '';
+    return '<div class="face' + (logoState[tid] === 'ok' ? ' haslogo' : '') + '" style="background-color:' + lk.b + ';background-image:linear-gradient(155deg,' + lk.a + ' 0%,' + lk.b + ' 100%)">' +
       '<div class="sheen"></div><div class="spec"></div><div class="glare"></div>' +
-      (tag ? '<div class="tag">' + esc(tag) + '</div>' : '') +
-      '<div class="name" style="' + nameStyle + '">' + esc(it.name) + '</div></div>' +
+      (tag ? '<div class="tag">' + esc(tag) + '</div>' : '') + label + logo + '</div>' +
       '<div class="dot"></div>';
   }
 
@@ -1087,7 +1166,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   function barItems() {
     return [
       { id: 'edit', label: ui.edit ? 'Listo' : 'Ordenar', sub: ui.edit ? 'Terminar de ordenar' : 'Ordenar y ocultar apps' },
-      { id: 'theme', label: 'Fondo', sub: 'Cambiar el fondo (ahora: ' + themeName() + ')' },
+      { id: 'theme', label: 'Fondo', sub: 'Paisajes y colores (ahora: ' + themeName() + ')' },
       { id: 'settings', label: 'Ajustes', sub: 'Ajustes de Calma y privacidad de la tele' },
       { id: 'control', label: 'Control', sub: 'Apagar, volumen, apps abiertas y liberar memoria' }
     ];
@@ -1254,26 +1333,83 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   }
 
   // ---------- Fondo ----------
+  function allThemes() {
+    return THEMES.concat([{ id: 'daily', name: 'Paisaje del día' }])
+      .concat(PHOTOS.map(function (ph) { return { id: 'photo:' + ph.id, name: ph.name, photo: ph }; }));
+  }
   function themeName() {
-    for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === store.theme) return THEMES[i].name;
+    var list = allThemes();
+    for (var i = 0; i < list.length; i++) if (list[i].id === store.theme) return list[i].name;
     return THEMES[0].name;
   }
+  function photoById(id) {
+    for (var i = 0; i < PHOTOS.length; i++) if (PHOTOS[i].id === id) return PHOTOS[i];
+    return null;
+  }
+  function dailyPhoto() {
+    var d = new Date(), n = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+    return PHOTOS[n % PHOTOS.length];
+  }
+  // Fotos desde jsDelivr con la versión fija: la tele las guarda en caché y no las vuelve a bajar.
+  function bgUrl(file) { return ownModule ? 'https://cdn.jsdelivr.net/' + ownModule.replace(/@.*$/, '') + '@v' + VERSION + '/app/bg/' + file : 'bg/' + file; }
+  function themePhoto(id) {
+    if (id === 'daily') return dailyPhoto();
+    return id.indexOf('photo:') === 0 ? photoById(id.slice(6)) : null;
+  }
   function applyTheme() {
-    var bgs = document.querySelectorAll('.bg');
-    var found = false;
+    var t = store.theme, ph = themePhoto(t);
+    var bgs = document.querySelectorAll('.bg[data-theme]');
+    var found = !!ph;
     for (var i = 0; i < bgs.length; i++) {
-      var on = bgs[i].getAttribute('data-theme') === store.theme;
+      var on = !ph && bgs[i].getAttribute('data-theme') === t;
       if (on) found = true;
       bgs[i].className = 'bg bg-' + bgs[i].getAttribute('data-theme') + (on ? ' on' : '');
     }
+    var el = $('photo');
+    if (ph) { el.style.backgroundImage = 'url(' + bgUrl(ph.id + '.jpg') + ')'; el.className = 'bg bg-photo on'; }
+    else el.className = 'bg bg-photo';
     if (!found) { store.theme = 'noche'; applyTheme(); }
   }
+  function setTheme(id) { store.theme = id; saveStore(); applyTheme(); renderBar(); updateShelf(); }
   function nextTheme() {
-    var i = 0;
-    for (var j = 0; j < THEMES.length; j++) if (THEMES[j].id === store.theme) i = j;
-    store.theme = THEMES[(i + 1) % THEMES.length].id;
-    saveStore(); applyTheme(); renderBar(); updateShelf();
+    var list = allThemes(), i = 0;
+    for (var j = 0; j < list.length; j++) if (list[j].id === store.theme) i = j;
+    setTheme(list[(i + 1) % list.length].id);
     toast('Fondo: ' + themeName());
+  }
+
+  // Selector de fondo (rejilla de miniaturas)
+  var TH_COLS = 3;
+  function openThemes() {
+    ui.themesFrom = ui.zone;
+    var list = allThemes();
+    ui.ti = 0;
+    for (var i = 0; i < list.length; i++) if (list[i].id === store.theme) ui.ti = i;
+    ui.zone = 'themes';
+    renderThemes();
+    $('themes').className = 'panel open'; $('scrim').className = 'on';
+    updateFocus();
+  }
+  function renderThemes() {
+    var list = allThemes(), html = '<h2>Fondo</h2><div class="thgrid">';
+    list.forEach(function (t, i) {
+      var ph = themePhoto(t.id);
+      var prev = ph ? '<div class="tp" style="background-image:url(' + bgUrl(ph.id + '-mini.jpg') + ')">' : '<div class="tp bg-' + t.id + '">';
+      html += '<div class="th' + (i === ui.ti ? ' focus' : '') + (t.id === store.theme ? ' cur' : '') + '" data-ti="' + i + '">' +
+        prev + '<div class="ck">' + svg('done') + '</div></div><div class="tn">' + esc(t.name) + '</div></div>';
+    });
+    var f = list[ui.ti], fp = f && themePhoto(f.id);
+    html += '</div><div class="foot">' + (fp ? 'Foto: ' + esc(fp.credit) + (f.id === 'daily' ? ' · hoy: ' + esc(fp.name) : '') : 'OK para elegir · Atrás para volver') + '</div>';
+    $('themes').innerHTML = html;
+  }
+  function closeThemes() {
+    $('themes').className = 'panel';
+    var from = ui.themesFrom;
+    if (from === 'settings') { ui.zone = 'settings'; renderSettings(); return; }
+    if (from === 'control') { ui.zone = 'control'; renderControl(); return; }
+    $('scrim').className = '';
+    ui.zone = from === 'bar' ? 'bar' : 'grid';
+    updateFocus();
   }
 
   // ---------- Ajustes ----------
@@ -1313,7 +1449,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       }
       store.autolaunch = want; saveStore(); renderSettings();
       toast(want ? 'TizenBrew abrirá Calma directamente' : 'TizenBrew volverá a abrir su menú');
-    } else if (id === 'theme') { nextTheme(); renderSettings(); }
+    } else if (id === 'theme') { openThemes(); }
     else if (id === 'edit') { closeSettings(); setEdit(true); }
     else if (id === 'privacy') { openPrivacy(); }
     else if (id === 'diag') { pingService().then(openDiag, openDiag); }
@@ -1446,7 +1582,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
         else if (k === KEY.ENTER || k === KEY.LONG) {
           var id = barItems()[ui.bi].id;
           if (id === 'edit') { ui.zone = 'grid'; setEdit(!ui.edit); return; }
-          if (id === 'theme') { nextTheme(); return; }
+          if (id === 'theme') { openThemes(); return; }
           if (id === 'settings') { openSettings(); return; }
           if (id === 'control') { openControl(); return; }
         } else return;
@@ -1463,6 +1599,18 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
         else if (k === KEY.ENTER || k === KEY.LONG) { launch(items[recentKeys()[ui.ri]]); return; }
         else return;
         updateFocus();
+        return;
+      }
+      case 'themes': {
+        var tl = allThemes().length;
+        if (k === KEY.LEFT && ui.ti % TH_COLS > 0) ui.ti--;
+        else if (k === KEY.RIGHT && ui.ti % TH_COLS < TH_COLS - 1 && ui.ti + 1 < tl) ui.ti++;
+        else if (k === KEY.UP && ui.ti - TH_COLS >= 0) ui.ti -= TH_COLS;
+        else if (k === KEY.DOWN && ui.ti + TH_COLS < tl) ui.ti += TH_COLS;
+        else if (k === KEY.ENTER || k === KEY.LONG) { setTheme(allThemes()[ui.ti].id); }
+        else if (k === KEY.BACK) { closeThemes(); return; }
+        else return;
+        renderThemes();
         return;
       }
       case 'control': {
@@ -1541,6 +1689,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
         if (t.getAttribute('data-bi') !== null) { ui.zone = 'bar'; ui.bi = +t.getAttribute('data-bi'); updateFocus(); return handleKey(KEY.ENTER); }
         if (t.getAttribute('data-mi') !== null) { ui.mi = +t.getAttribute('data-mi'); return handleKey(KEY.ENTER); }
         if (t.getAttribute('data-si') !== null) { ui.si = +t.getAttribute('data-si'); return handleKey(KEY.ENTER); }
+        if (t.getAttribute('data-ti') !== null && ui.zone === 'themes') { ui.ti = +t.getAttribute('data-ti'); return handleKey(KEY.ENTER); }
         if (t.getAttribute('data-ri') !== null) { ui.zone = 'recent'; ui.ri = +t.getAttribute('data-ri'); return handleKey(KEY.ENTER); }
         if (t.getAttribute('data-cr') !== null && ui.zone === 'control') { ui.cr = +t.getAttribute('data-cr'); ui.cc = +t.getAttribute('data-cc'); return handleKey(KEY.ENTER); }
       }

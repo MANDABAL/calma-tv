@@ -178,6 +178,14 @@ net.createServer(sock => {
 }).listen(26101, '127.0.0.1');
 
 // ---- El servicio de Calma, tal cual se ejecuta en la tele (sin tizen) ----
+// Iconos de apps: carpeta falsa con el icono de Netflix (las demás no tienen, para probar el respaldo).
+(function () {
+  const path = require('path'), fs = require('fs'), os = require('os');
+  const root = path.join(os.tmpdir(), 'calma-mock-apps-' + process.pid);
+  fs.mkdirSync(path.join(root, 'RN1MCdNq8t', 'res', 'wgt'), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, 'fixtures', 'icon.png'), path.join(root, 'RN1MCdNq8t', 'res', 'wgt', 'icon.png'));
+  process.env.CALMA_APPS_ROOT = root;
+})();
 process.env.CALMA_CONFIG = require('path').join(require('os').tmpdir(), 'calma-mock-config-' + process.pid + '.json');
 require('../service/service.js');
 
