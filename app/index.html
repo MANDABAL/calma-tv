@@ -192,7 +192,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 (function () {
   'use strict';
 
-  var VERSION = '1.3.1';
+  var VERSION = '1.3.2';
   var API = 'http://127.0.0.1:8001/api/v2';
   var WS_URL = 'ws://127.0.0.1:8081';
   var SERVICE = 'http://127.0.0.1:8093';   // servicio de Calma (service/service.js), lo arranca TizenBrew
@@ -744,7 +744,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   }
 
   // ---------- Servicio de Calma (abre apps por el puente sdb de la tele) ----------
-  var svc = { ok: false, version: '', apps: null, tries: 0, wake: false, signals: [], wakes: [], errors: [] };
+  var svc = { ok: false, version: '', apps: null, tries: 0, errors: [] };
   var internalIds = {};   // id de tienda -> id interno de Tizen (sacado de "0 applist")
 
   function parseJSON(t) { try { return JSON.parse(t); } catch (e) { return null; } }
@@ -773,7 +773,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     return request(SERVICE + '/ping', null, 1500).then(function (r) {
       var d = parseJSON(r.text);
       if (!d || !d.ok) return false;
-      svc.ok = true; svc.version = d.version || ''; svc.wake = !!d.wake; svc.signals = d.signals || []; svc.wakes = d.wakes || []; svc.errors = d.errors || [];
+      svc.ok = true; svc.version = d.version || ''; svc.errors = d.errors || [];
       return true;
     }, function () { return false; });
   }
@@ -872,8 +872,6 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       ['Servicio de Calma', svc.ok ? 'activo ' + svc.version + (svc.apps ? ' · ' + svc.apps.length + ' apps en la tele' : '') : 'no responde' + (svc.asked ? ' (pedido a TizenBrew)' : '')],
       ['API local de la tele', apiOk ? 'responde' : 'no responde'],
       ['Servicio de TizenBrew', ws && ws.readyState === 1 ? 'conectado (' + modules.length + ' módulos)' : 'desconectado'],
-      ['Al encender la tele', (svc.wake ? 'abre Calma' : 'desactivado') + (svc.ok ? ' · señales: ' + svc.signals.join(', ') : '') +
-        (svc.wakes.length ? ' · último: ' + new Date(svc.wakes[0].at).toTimeString().slice(0, 5) + ' ' + svc.wakes[0].result : '')],
       ['Errores del servicio', svc.errors.length ? svc.errors.length + ' · ' + new Date(svc.errors[0].at).toTimeString().slice(0, 5) + ' ' + svc.errors[0].msg : 'ninguno'],
       ['Última acción', lastAction ? lastAction.what + ' → ' + (lastAction.ok ? 'ok' : 'falló') + (lastAction.out ? ' · ' + lastAction.out : '') : 'ninguna'],
       ['Último intento', lastLaunch ? lastLaunch.name + ' → ' + (lastLaunch.ok === null ? 'en curso' : (lastLaunch.ok ? 'abierta' : 'falló')) : 'ninguno']
@@ -954,9 +952,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
         { id: 'free', label: 'Liberar memoria', icon: 'free', v: running.length ? running.length + (running.length === 1 ? ' abierta' : ' abiertas') : 'todo cerrado' },
         { id: 'theme', label: 'Fondo', icon: 'theme', v: themeName() }] },
       { btns: [
-        { id: 'wake', label: 'Al encender', icon: 'wake', v: svc.wake ? 'abre Calma' : 'como siempre' },
-        { id: 'settings', label: 'Ajustes', icon: 'settings' }] },
-      { btns: [
+        { id: 'settings', label: 'Ajustes', icon: 'settings' },
         { id: 'tizenbrew', label: 'TizenBrew', icon: 'box' },
         { id: 'diag', label: 'Diagnóstico', icon: 'diag' }] }
     ];
@@ -1005,7 +1001,6 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     if (b.id === 'volup') return sendTvKey('KEY_VOLUP', 'Subiendo volumen');
     if (b.id === 'free') return freeMemory();
     if (b.id === 'theme') { nextTheme(); return renderControl(); }
-    if (b.id === 'wake') return toggleWake(renderControl);
     if (b.id === 'settings') { closeControl(); return openSettings(); }
     if (b.id === 'tizenbrew') return goTizenBrew();
     if (b.id === 'diag') { ui.subFrom = 'control'; return pingService().then(openDiag, openDiag); }
@@ -1284,7 +1279,6 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   // ---------- Ajustes ----------
   function settingsItems() {
     return [
-      { id: 'wake', label: 'Abrir Calma al encender la tele', v: svc.wake ? 'Sí' : 'No' },
       { id: 'autolaunch', label: 'Abrir Calma al abrir TizenBrew', v: store.autolaunch ? 'Sí' : 'No' },
       { id: 'theme', label: 'Fondo', v: themeName() },
       { id: 'edit', label: 'Ordenar y ocultar apps', v: '›' },
@@ -1306,27 +1300,11 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   }
   function openSettings() { ui.zone = 'settings'; ui.subFrom = 'settings'; ui.si = 0; renderSettings(); $('settings').className = 'panel open'; $('scrim').className = 'on'; updateFocus(); }
   function closeSettings() { $('settings').className = 'panel'; $('scrim').className = ''; ui.zone = 'grid'; updateFocus(); }
-  function toggleWake(after) {
-    var wantWake = !svc.wake;
-    request(SERVICE + '/config?wake=' + (wantWake ? 1 : 0), null, 3000).then(function (r) {
-        var d = parseJSON(r.text);
-        if (!d || !d.ok) throw new Error('x');
-        svc.wake = !!d.wake;
-        // Al despertar se abre TizenBrew: para llegar a Calma, TizenBrew tiene que abrirla directamente.
-        if (svc.wake && !store.autolaunch && ownModule &&
-            wsSend({ type: EV.ModuleAction, payload: { action: 'autolaunch', module: ownModule } })) {
-          store.autolaunch = true; saveStore();
-        }
-        after();
-        toast(svc.wake ? 'Calma se abrirá al encender la tele' : 'La tele volverá a encenderse como siempre');
-      }).catch(function () { toast('El servicio de Calma no responde. Abre Calma desde TizenBrew.', true); });
-  }
   function goTizenBrew() {
     if (history.length > 1) history.back(); else toast('Abre TizenBrew desde la lista de apps', true);
   }
   function settingsAction() {
     var id = settingsItems()[ui.si].id;
-    if (id === 'wake') return toggleWake(renderSettings);
     if (id === 'autolaunch') {
       if (!ownModule) { toast('Solo funciona dentro de TizenBrew', true); return; }
       var want = !store.autolaunch;

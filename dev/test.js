@@ -175,47 +175,13 @@ function staticChecks() {
   await key('2'); // verde
   check('panel de ajustes abierto', await page.$eval('#settings', el => el.className.indexOf('open') !== -1));
   await shot('06-ajustes.png');
-  console.log('Abrir al encender la tele:');
-  check('primera opción: abrir al encender (desactivada)', /Abrir Calma al encender la tele\s*No/.test(await page.textContent('#settings .row.focus')));
-  await key('Enter');
-  await page.waitForFunction(() => document.querySelector('#settings .row.focus').textContent.indexOf('Sí') !== -1, null, { timeout: 3000 }).catch(() => {});
-  check('se activa y lo guarda el servicio', (await (await fetch('http://127.0.0.1:8093/config')).json()).wake === true);
+  console.log('Sin «abrir al encender» (quitado en 1.3.2):');
+  check('ya no está la opción de abrir al encender', (await page.textContent('#settings')).indexOf('encender') === -1);
+  const lj = await (await fetch('http://127.0.0.1:8093/launch?id=xvvl3S1bvH.TizenBrewStandalone')).json();
+  check('el servicio se niega a abrir TizenBrew', lj.ok === false && /no abre TizenBrew/.test(lj.out), lj);
   let log = await mock('/__log');
-  const autoOn = log.filter(e => e.ws === 10).pop();
-  check('activa también "abrir Calma al abrir TizenBrew"', autoOn && autoOn.payload.action === 'autolaunch' && autoOn.payload.module === OWN, autoOn);
-  await mock('/__wake', {});
-  await page.waitForTimeout(3200);
-  log = await mock('/__log');
-  check('al despertar la tele, abre TizenBrew', log.some(e => e.sdb === '0 was_execute xvvl3S1bvH.TizenBrewStandalone'), log.filter(e => e.sdb));
-  for (const [what, vis] of [['TizenBrew', 'xvvl3S1bvH.TizenBrewStandalone'], ['Netflix', 'RN1MCdNq8t.Netflix']]) {
-    await mock('/__reset', { visible: [vis] });
-    await mock('/__wake', {});
-    await page.waitForTimeout(1500);
-    log = await mock('/__log');
-    const res = (await (await fetch('http://127.0.0.1:8093/ping')).json()).wakes[0].result;
-    check('si ' + what + ' ya está en pantalla, no relanza nada (' + res + ')',
-      !log.some(e => e.sdb && e.sdb.indexOf('was_execute') !== -1) && res.indexOf('en pantalla') !== -1, res);
-  }
-  await mock('/__reset', { apiDown: true });
-  await mock('/__wake', {});
-  await page.waitForTimeout(1500);
-  log = await mock('/__log');
-  check('si no puede comprobar la tele, tampoco relanza', !log.some(e => e.sdb && e.sdb.indexOf('was_execute') !== -1));
-  await mock('/__reset', {});
-  await key('Enter');
-  await page.waitForFunction(() => document.querySelector('#settings .row.focus').textContent.indexOf('No') !== -1, null, { timeout: 3000 }).catch(() => {});
-  check('y se puede desactivar', (await (await fetch('http://127.0.0.1:8093/config')).json()).wake === false);
-  await mock('/__reset', {});
-  await mock('/__wake', {});
-  await page.waitForTimeout(3200);
-  log = await mock('/__log');
-  check('desactivado: al despertar no abre nada', !log.some(e => e.sdb && e.sdb.indexOf('TizenBrewStandalone') !== -1));
-  await key('ArrowDown');
-  await key('Enter'); // abrir al iniciar TizenBrew (ya activado por lo anterior → lo apaga)
-  await page.waitForTimeout(200);
-  log = await mock('/__log');
-  const offFirst = log.filter(e => e.ws === 10).pop();
-  check('"abrir al abrir TizenBrew" sigue funcionando por separado', offFirst && offFirst.payload.module === '', offFirst);
+  check('… sin tocar sdb', !log.some(e => e.sdb && e.sdb.indexOf('TizenBrew') !== -1));
+  check('el servicio no tiene temporizadores de encendido', !/wakes|wake/.test(JSON.stringify(await (await fetch('http://127.0.0.1:8093/ping')).json())));
   await key('Enter');
   await page.waitForTimeout(200);
   log = await mock('/__log');
@@ -235,7 +201,7 @@ function staticChecks() {
   const diag = await page.textContent('#privacy');
   check('Diagnóstico: el servicio no ha tenido errores', /Errores del servicio\s*ninguno/.test(diag), diag.slice(0, 600));
   check('panel de Diagnóstico con el último intento', diag.indexOf('Diagnóstico') !== -1 && diag.indexOf('Netflix') !== -1 && diag.indexOf('sin respuesta') !== -1, diag.slice(0, 300));
-  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.3\.1 · 13 apps/.test(diag), diag.slice(0, 400));
+  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.3\.2 · 13 apps/.test(diag), diag.slice(0, 400));
   await shot('08-diagnostico.png');
   await key('Escape');
   await key('Escape');
@@ -328,7 +294,7 @@ function staticChecks() {
   check('mantener OK en una app abierta la cierra', lg.some(e => e.api === 'close' && e.id === '3201907018807') && (await page.textContent('#control')).indexOf('Nada abierto') !== -1);
   await key('ArrowDown'); await key('Enter');
   check('Liberar memoria sin apps abiertas', (await page.textContent('#toast')).indexOf('memoria ya está libre') !== -1);
-  await key('ArrowDown', 2); await key('ArrowRight'); await key('Enter');
+  await key('ArrowDown'); await key('ArrowRight', 2); await key('Enter');
   const dg = await page.textContent('#privacy');
   check('Diagnóstico desde el centro de control, con la última acción', dg.indexOf('Última acciónCerrar Netflix → ok') !== -1, dg.slice(0, 500));
   await key('Escape');

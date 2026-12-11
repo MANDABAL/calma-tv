@@ -51,7 +51,6 @@ const tb = http.createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     return res.end(JSON.stringify(log));
   }
-  if (req.url === '/__wake') { calmaService.simulateWake(); return res.end('ok'); }
   if (req.url === '/__reset' && req.method === 'POST') {
     let body = '';
     req.on('data', c => (body += c));
@@ -179,8 +178,7 @@ net.createServer(sock => {
 }).listen(26101, '127.0.0.1');
 
 // ---- El servicio de Calma, tal cual se ejecuta en la tele (sin tizen) ----
-process.env.CALMA_WAKE_DELAY = '300';
 process.env.CALMA_CONFIG = require('path').join(require('os').tmpdir(), 'calma-mock-config-' + process.pid + '.json');
-const calmaService = require('../service/service.js');
+require('../service/service.js');
 
 console.log('Tele simulada lista: http://127.0.0.1:8081/module/' + encodeURIComponent(OWN) + '/app/index.html');

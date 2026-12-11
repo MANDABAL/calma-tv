@@ -6,13 +6,10 @@
 //   GET /ping                 -> { ok, version, tizen }
 //   GET /apps                 -> { ok, apps: [{ name, id }] }   (0 applist)
 //   GET /launch?id=<appId>    -> { ok, via, out }                (0 was_execute <id>, luego tizen)
-//   GET /config[?wake=1|0]    -> { ok, wake }                    abrir Calma al encender la tele
+//   (sin "abrir al encender": relanzar TizenBrew por su cuenta lo dejaba en bucle, ver abajo)
 //   GET /close?id=<tienda>&tid=<interno> -> { ok, via, out }     cerrar una app (y comprobarlo)
 //   GET /key?k=KEY_POWER      -> { ok, via, out }                tecla del mando (apagar, volumen…)
 //
-// "Al encender": este servicio sigue vivo con la tele en reposo (inicio rápido). Al despertar,
-// el reloj de pared da un salto (Date.now) mientras los temporizadores no avanzaron: entonces
-// abre TizenBrew, que a su vez abre Calma si en Ajustes está "Abrir Calma al abrir TizenBrew".
 'use strict';
 
 var net = require('net');
@@ -22,14 +19,12 @@ var fs = require('fs');
 var tls = require('tls');
 var crypto = require('crypto');
 
-var VERSION = '1.3.1';
+var VERSION = '1.3.2';
 var PORT = 8093;
 var SDB_HOST = '127.0.0.1';
 var SDB_PORT = 26101;
 var TIZENBREW_APP = 'xvvl3S1bvH.TizenBrewStandalone';
 var CONFIG_FILE = (typeof process !== 'undefined' && process.env && process.env.CALMA_CONFIG) || '/home/owner/share/calmaConfig.json';
-var WAKE_GAP_MS = 45000;      // reposo mínimo para considerarlo "encender"
-var WAKE_DELAY_MS = Number((typeof process !== 'undefined' && process.env && process.env.CALMA_WAKE_DELAY) || 6000);
 
 // TizenBrew no protege su proceso: un error sin capturar aquí lo tumbaría entero.
 // Todo lo asíncrono de este servicio pasa por guard(); los errores se ven en Diagnóstico.
@@ -43,7 +38,6 @@ function guard(fn) {
     }
   };
 }
-var TICK_MS = 3000;
 
 function bufFrom(str) {
   // En Node 4 Buffer.from(string) no existe (hereda Uint8Array.from y daría ceros).
@@ -141,72 +135,13 @@ function launchApp(id, done) {
 }
 
 // ---------- Configuración persistente ----------
-var config = { wake: false, token: '' };
-try { var saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); if (saved && typeof saved === 'object') { config.wake = !!saved.wake; config.token = String(saved.token || ''); } } catch (e) { /* primera vez */ }
+var config = { token: '' };
+try { var saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); if (saved && typeof saved === 'object') config.token = String(saved.token || ''); } catch (e) { /* primera vez */ }
 function saveConfig() { try { fs.writeFileSync(CONFIG_FILE, JSON.stringify(config)); } catch (e) { /* sin disco: solo en memoria */ } }
 
-// ---------- Abrir Calma al encender la tele ----------
-var wakes = [];               // últimos despertares detectados (para Diagnóstico)
-var lastWakeAt = 0;
-var powerApi = (typeof tizen !== 'undefined' && tizen.power && typeof tizen.power.setScreenStateChangeListener === 'function');
-
-function onWake(how) {
-  var now = Date.now();
-  if (now - lastWakeAt < 20000) return;   // dos señales del mismo encendido
-  lastWakeAt = now;
-  var entry = { at: now, how: how, result: config.wake ? 'abriendo' : 'desactivado' };
-  wakes.unshift(entry); wakes.length = Math.min(wakes.length, 5);
-  if (!config.wake) return;
-  entry.result = 'comprobando';
-  // Esperar a que la tele termine de encenderse (y a que "abrir la última app" haga lo suyo).
-  // Si TizenBrew u otra app ya está en pantalla, no tocar nada: relanzar TizenBrew mientras
-  // se reinicia en modo depuración lo deja colgado.
-  setTimeout(guard(function () {
-    foregroundApp(function (err, name) {
-      if (err) { entry.result = 'no lo abro: ' + err; return; }
-      if (name) { entry.result = 'no lo abro: en pantalla ' + name; return; }
-      launchApp(TIZENBREW_APP, function (r) { entry.result = r.ok ? 'abierto (' + r.via + ')' : 'falló: ' + r.out; });
-    });
-  }), WAKE_DELAY_MS);
-}
-
-// ¿Qué app está en pantalla? (TizenBrew o alguna de las instaladas). err si no se puede saber.
-function foregroundApp(done) {
-  tvApi('GET', TIZENBREW_APP, function (err, status, body) {
-    var tb = null;
-    try { tb = JSON.parse(body); } catch (e) { tb = null; }
-    if (err || status !== 200 || !tb) return done('no puedo consultar la tele (' + (err || status) + ')');
-    if (tb.visible) return done(null, 'TizenBrew');
-    listApps(function (e2, apps) {
-      var ids = (apps || []).map(function (a) { return a; }).filter(function (a) {
-        return a.id !== TIZENBREW_APP && !/service|widget|agent|provider/i.test(a.id);
-      });
-      var pending = ids.length, found = null;
-      if (!pending) return done(null, null);
-      ids.forEach(function (a) {
-        tvApi('GET', a.id, function (e3, st, b) {
-          try { if (!e3 && st === 200 && JSON.parse(b).visible && !found) found = a.name; } catch (e) { /* nada */ }
-          if (--pending === 0) done(null, found);
-        });
-      });
-    });
-  });
-}
-
-var lastTick = Date.now();
-setInterval(guard(function () {
-  var now = Date.now();
-  if (now - lastTick > WAKE_GAP_MS) onWake('reloj');
-  lastTick = now;
-}), TICK_MS);
-
-if (powerApi) {
-  try {
-    tizen.power.setScreenStateChangeListener(guard(function (prev, cur) {
-      if (cur === 'SCREEN_NORMAL' && prev === 'SCREEN_OFF') onWake('pantalla');
-    }));
-  } catch (e) { powerApi = false; }
-}
+// "Abrir Calma al encender" se quitó en 1.3.2. Al abrirse, TizenBrew se cierra y se relanza en
+// modo depuración (0 debug). Detectar el encendido por el salto del reloj también saltaba al abrir
+// TizenBrew, y relanzarlo en ese momento lo dejaba en bucle. Este servicio NUNCA abre TizenBrew.
 
 // ---------- API REST de la tele, desde aquí (Node no manda Origin) ----------
 function tvApi(method, id, done) {
@@ -337,15 +272,12 @@ function send(res, obj) {
 
 var server = http.createServer(guard(function (req, res) {
   var q = url.parse(req.url, true);
-  if (q.pathname === '/ping') return send(res, { ok: true, version: VERSION, tizen: typeof tizen !== 'undefined', wake: config.wake, signals: powerApi ? ['reloj', 'pantalla'] : ['reloj'], wakes: wakes, errors: errors });
-  if (q.pathname === '/config') {
-    if (q.query.wake === '1' || q.query.wake === '0') { config.wake = q.query.wake === '1'; saveConfig(); }
-    return send(res, { ok: true, wake: config.wake });
-  }
+  if (q.pathname === '/ping') return send(res, { ok: true, version: VERSION, tizen: typeof tizen !== 'undefined', errors: errors });
   if (q.pathname === '/apps') return listApps(function (err, apps) { send(res, { ok: !err, error: err || null, apps: apps || [] }); });
   if (q.pathname === '/launch') {
     var id = String(q.query.id || '');
     if (!/^[A-Za-z0-9._-]+$/.test(id)) return send(res, { ok: false, out: 'id no válido' });
+    if (id.split('.')[0] === TIZENBREW_APP.split('.')[0]) return send(res, { ok: false, out: 'Calma no abre TizenBrew por su cuenta' });
     return launchApp(id, function (r) { send(res, r); });
   }
   if (q.pathname === '/close') {
@@ -366,6 +298,3 @@ server.on('error', guard(function (e) {
   if (typeof console !== 'undefined') console.log('Calma service: ' + (e.code || e.message));
 }));
 server.listen(PORT, '127.0.0.1');
-
-// Para las pruebas en el portátil (en la tele nadie lo usa).
-if (typeof module !== 'undefined' && module.exports) module.exports = { simulateWake: function () { lastWakeAt = 0; onWake('prueba'); } };
