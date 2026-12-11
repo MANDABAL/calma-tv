@@ -1,0 +1,66 @@
+# Calma
+
+Inicio limpio para teles Samsung (Tizen): solo tus apps, sin anuncios ni recomendaciones.
+Inspirado en la idea de CleanYourTV (que es para Android TV), hecho desde cero para Tizen
+como módulo de [TizenBrew](https://github.com/reisxd/TizenBrew).
+
+- Rejilla con **las apps que tiene instaladas tu tele** (se detectan solas al abrir).
+- **YouTube sin anuncios**: si tienes TizenTube en TizenBrew, el icono de YouTube lo abre
+  directamente y el YouTube normal (con anuncios) queda oculto.
+- **Ordenar y ocultar apps** con el mando. El orden se guarda.
+- 4 **fondos** (Noche, Grafito, Aurora, Atardecer), reloj y fecha.
+- Punto verde en las apps abiertas en segundo plano.
+- Opción para que **TizenBrew abra Calma directamente**.
+- Guía de **privacidad** de la tele (cómo apagar el ACR y los anuncios por intereses).
+- Un solo archivo, sin librerías, compatible con el navegador de Tizen 6 (2021).
+
+## Instalar
+
+Necesitas TizenBrew funcionando en la tele.
+
+1. Abre TizenBrew y pulsa el **botón verde** para abrir el gestor de módulos.
+2. Elige **Añadir módulo GitHub**.
+3. Escribe `MANDABAL/calma-tv` y acepta.
+4. Calma aparece en la lista de TizenBrew. Ábrela.
+
+## Uso con el mando
+
+| Mando | Qué hace |
+|---|---|
+| Flechas | moverse |
+| OK | abrir la app |
+| Arriba del todo | botones **Ordenar · Fondo · Ajustes** |
+| Ordenar → OK en una app | **Mover** (flechas + OK para soltar) u **Ocultar / Mostrar** |
+| Atrás | salir de Ordenar o cerrar paneles |
+| Colores (si tu mando los tiene) | amarillo = ordenar · verde = ajustes · azul = fondo |
+
+## Quitarlo / volver atrás
+
+- **Que TizenBrew deje de abrir Calma al arrancar**: Calma → Ajustes →
+  "Abrir Calma al abrir TizenBrew" → **No**.
+- **Quitar Calma**: TizenBrew → botón verde → selecciona Calma → eliminar.
+- Calma no cambia nada de la tele: no desinstala apps ni toca ajustes de Samsung.
+
+## Límites (de Tizen, no de Calma)
+
+- No sustituye el inicio de Samsung: el botón Home de la tele sigue abriendo el de Samsung.
+  Calma se abre desde TizenBrew (o automáticamente al abrir TizenBrew).
+- No puede desinstalar apps de sistema (Tizen no lo permite sin root).
+
+## Cómo funciona
+
+- Las apps se detectan con la API local de la tele (`127.0.0.1:8001/api/v2/applications/<id>`)
+  y se abren con `tizen.application.launch` (con la API local como plan B).
+- Los módulos de TizenBrew (como TizenTube) se abren con el websocket del servicio de TizenBrew
+  (`ws://127.0.0.1:8081`), igual que hace el propio menú de TizenBrew.
+
+## Desarrollo
+
+```
+cd dev
+npm install
+node mock-tv.js        # tele simulada: API de Samsung + servicio de TizenBrew
+node test.js           # 50 comprobaciones con Chromium + capturas en dev/shots/
+```
+Abre `http://127.0.0.1:8081/module/gh%2FMANDABAL%2Fcalma-tv/app/index.html` en el navegador
+para verlo (teclas 1-4 = botones de colores, Esc = Atrás).

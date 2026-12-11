@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Calma</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#05070d;color:#f5f7fb;
+  font-family:"SamsungOneUI","SamsungOne","Samsung Sans","Roboto","Segoe UI","Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;opacity:0;transition:opacity .6s ease}
+#stage.ready{opacity:1}
+
+/* Fondos */
+.bg{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;transition:opacity 1s ease}
+.bg.on{opacity:1}
+.bg-noche{background:radial-gradient(1100px 700px at 15% -10%,#1d2f57 0%,rgba(29,47,87,0) 70%),radial-gradient(900px 600px at 95% 110%,#2b1a4d 0%,rgba(43,26,77,0) 70%),linear-gradient(160deg,#080c18 0%,#0a0f20 55%,#05070d 100%)}
+.bg-grafito{background:radial-gradient(1200px 800px at 80% -20%,#2a2d33 0%,rgba(42,45,51,0) 70%),linear-gradient(170deg,#17181c 0%,#0c0d10 100%)}
+.bg-aurora{background:radial-gradient(1000px 700px at 5% 5%,#0d5b57 0%,rgba(13,91,87,0) 70%),radial-gradient(900px 700px at 100% 35%,#3a1f73 0%,rgba(58,31,115,0) 70%),linear-gradient(180deg,#061016 0%,#05070d 100%)}
+.bg-atardecer{background:radial-gradient(1100px 700px at 85% -10%,#7a3218 0%,rgba(122,50,24,0) 70%),radial-gradient(900px 700px at -5% 110%,#45163a 0%,rgba(69,22,58,0) 70%),linear-gradient(170deg,#140a0a 0%,#0b0607 100%)}
+.vignette{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 40%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%)}
+
+/* Reloj */
+#clock{position:absolute;left:120px;top:56px}
+#time{font-size:96px;font-weight:200;letter-spacing:-2px;line-height:1}
+#date{margin-top:12px;font-size:28px;opacity:.72}
+
+/* Barra superior */
+#bar{position:absolute;right:120px;top:72px;display:flex}
+.pill{height:60px;line-height:60px;padding:0 30px;margin-left:16px;border-radius:30px;font-size:24px;
+  background:rgba(255,255,255,.09);color:#e9ecf4;transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s,color .18s}
+.pill.focus{background:#fff;color:#0b0d12;transform:scale(1.07)}
+
+/* Estante: título de lo enfocado */
+#shelf{position:absolute;left:120px;top:244px;width:1680px}
+#ftitle{font-size:50px;font-weight:600;letter-spacing:-.5px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fsub{margin-top:8px;font-size:25px;opacity:.66;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Rejilla */
+#gridclip{position:absolute;left:90px;top:352px;width:1740px;height:728px;overflow:hidden}
+#grid{position:absolute;left:30px;top:26px;display:grid;grid-template-columns:repeat(5,304px);grid-auto-rows:171px;
+  grid-column-gap:40px;grid-row-gap:40px;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.tile{position:relative;z-index:1;width:304px;height:171px;border-radius:22px;will-change:transform;
+  transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.tile .face{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:22px;overflow:hidden}
+.tile .sheen{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(155deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,0) 42%)}
+.tile .name{position:absolute;left:26px;right:26px;bottom:22px;font-size:34px;font-weight:700;line-height:1.1;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .tag{position:absolute;left:24px;top:20px;font-size:18px;font-weight:600;padding:5px 12px;border-radius:14px;
+  background:rgba(0,0,0,.38);color:#fff;letter-spacing:.3px}
+.tile .dot{position:absolute;right:20px;top:24px;width:12px;height:12px;border-radius:6px;background:#43d17a;
+  box-shadow:0 0 0 3px rgba(0,0,0,.3);display:none}
+.tile.running .dot{display:block}
+.tile:before{content:"";position:absolute;left:-8px;top:-8px;right:-8px;bottom:-8px;border-radius:29px;
+  border:4px solid #fff;opacity:0;transition:opacity .2s}
+.tile:after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;border-radius:22px;z-index:-1;
+  box-shadow:0 34px 60px rgba(0,0,0,.6);opacity:0;transition:opacity .2s}
+.tile.focus{transform:scale(1.09) translateY(-4px);z-index:3}
+.tile.focus:before,.tile.focus:after{opacity:1}
+.tile.off{opacity:.33}
+.tile.off.focus{opacity:.75}
+.tile.picked{transform:scale(1.14) translateY(-10px);z-index:4}
+.tile.picked:before{border-color:#ffd54a;opacity:1}
+
+/* Menú de edición */
+#menu{position:absolute;z-index:20;width:300px;padding:10px;border-radius:20px;background:#141824;
+  box-shadow:0 30px 70px rgba(0,0,0,.6);display:none}
+#menu.open{display:block}
+.mi{height:58px;line-height:58px;padding:0 22px;border-radius:14px;font-size:25px;color:#e9ecf4}
+.mi.focus{background:#fff;color:#0b0d12}
+
+/* Paneles laterales */
+.panel{position:absolute;z-index:30;right:0;top:0;width:720px;height:1080px;background:#0b0d15;
+  box-shadow:-30px 0 80px rgba(0,0,0,.5);transform:translateX(760px);transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.panel.open{transform:translateX(0)}
+.panel h2{margin:0;padding:84px 64px 8px;font-size:44px;font-weight:600}
+.panel .lead{padding:0 64px 26px;font-size:24px;opacity:.6;line-height:1.4}
+.row{display:flex;justify-content:space-between;margin:0 40px;height:76px;line-height:76px;padding:0 26px;border-radius:16px;font-size:26px;color:#e9ecf4}
+.row .v{opacity:.6}
+.row.focus{background:#fff;color:#0b0d12}
+.row.focus .v{opacity:.75}
+.panel .foot{position:absolute;left:64px;right:64px;bottom:48px;font-size:19px;opacity:.38;line-height:1.5;word-break:break-all}
+.steps{margin:0 64px;padding:0;list-style:none}
+.steps li{position:relative;padding:0 0 26px 62px;font-size:26px;line-height:1.4;color:#e9ecf4}
+.steps li b{color:#fff}
+.steps li .n{position:absolute;left:0;top:-2px;width:42px;height:42px;line-height:42px;text-align:center;border-radius:21px;background:rgba(255,255,255,.12);font-size:22px;font-weight:700}
+.note{margin:10px 64px 0;font-size:22px;opacity:.55;line-height:1.45}
+
+#scrim{position:absolute;z-index:25;left:0;top:0;width:1920px;height:1080px;background:rgba(0,0,0,.45);opacity:0;transition:opacity .3s;pointer-events:none}
+#scrim.on{opacity:1}
+/* Avisos */
+#toast{position:absolute;z-index:40;left:960px;top:74px;max-width:660px;transform:translate(-50%,-16px);padding:16px 30px;border-radius:30px;
+  background:rgba(22,25,35,.96);font-size:24px;opacity:0;transition:opacity .25s,transform .25s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.error{background:rgba(120,24,30,.95)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg bg-noche" data-theme="noche"></div>
+  <div class="bg bg-grafito" data-theme="grafito"></div>
+  <div class="bg bg-aurora" data-theme="aurora"></div>
+  <div class="bg bg-atardecer" data-theme="atardecer"></div>
+  <div class="vignette"></div>
+
+  <div id="clock"><div id="time">--:--</div><div id="date"></div></div>
+  <div id="bar"></div>
+  <div id="shelf"><div id="ftitle"></div><div id="fsub"></div></div>
+  <div id="gridclip"><div id="grid"></div></div>
+  <div id="menu"></div>
+
+  <div id="scrim"></div>
+  <div id="settings" class="panel"></div>
+  <div id="privacy" class="panel"></div>
+  <div id="toast"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var VERSION = '1.0.0';
+  var API = 'http://127.0.0.1:8001/api/v2';
+  var WS_URL = 'ws://127.0.0.1:8081';
+  var STORE_KEY = 'calma.v1';
+  var COLS = 5, ROW_H = 171 + 40, VISIBLE_ROWS = 3;
+  var GRID_X = 90 + 30, GRID_Y = 352 + 26, TILE_W = 304, TILE_H = 171, COL_W = 304 + 40;
+
+  // Eventos del servicio de TizenBrew (utils/wsCommunication.js)
+  var EV = { Ready: -1, GetModules: 4, LaunchModule: 5, Error: 8, ModuleAction: 10 };
+
+  var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, BACKSPACE: 8, ESC: 27,
+              RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406 };
+
+  var THEMES = [
+    { id: 'noche', name: 'Noche' }, { id: 'grafito', name: 'Grafito' },
+    { id: 'aurora', name: 'Aurora' }, { id: 'atardecer', name: 'Atardecer' }
+  ];
+
+  // Catálogo de apps. id = appId de Tizen (la API local de la tele usa el mismo).
+  // Solo se muestran las que la tele confirma como instaladas.
+  var CATALOG = [
+    { id: '3201907018807', name: 'Netflix', c1: '#1f0b0d', c2: '#070707', fg: '#e50914', upper: true },
+    { id: '3201910019365', name: 'Prime Video', c1: '#10304a', c2: '#0a1620', fg: '#4cc3ff' },
+    { id: '3201901017640', name: 'Disney+', c1: '#1b3c94', c2: '#0a1442', fg: '#ffffff' },
+    { id: '3201601007230', name: 'HBO Max', c1: '#3b1c8c', c2: '#110a35', fg: '#ffffff' },
+    { id: '3202301029760', name: 'Max', c1: '#0b2c8c', c2: '#061236', fg: '#ffffff' },
+    { id: '3201807016597', name: 'Apple TV', c1: '#323236', c2: '#0f0f10', fg: '#ffffff' },
+    { id: 'IkWsFHtOY9.Stremio', name: 'Stremio', c1: '#41307a', c2: '#16112b', fg: '#d2c4ff' },
+    { id: '3201512006963', name: 'Plex', c1: '#2e2814', c2: '#121008', fg: '#f0aa12' },
+    { id: '3201808016802', name: 'Pluto TV', c1: '#2e2d10', c2: '#0f0f06', fg: '#fff35c' },
+    { id: '3201606009684', name: 'Spotify', c1: '#0f3220', c2: '#0a120d', fg: '#2ee374' },
+    { id: 'GHI3a0zMSx.XboxGamePass', name: 'Xbox', c1: '#11461a', c2: '#071a08', fg: '#ffffff' },
+    { id: '111299001912', name: 'YouTube', c1: '#330b0b', c2: '#140404', fg: '#ff4b42' },
+    { id: '3201806016381', name: 'DAZN', c1: '#2b2b2b', c2: '#0c0c0c', fg: '#f6ff00' },
+    { id: '3201608010191', name: 'Atresplayer', c1: '#3a1b10', c2: '#140906', fg: '#ff7a3d' },
+    { id: '3201908019014', name: 'RTVE Play', c1: '#3a0f12', c2: '#140506', fg: '#ff5b5b' },
+    { id: '3201707014448', name: 'Movistar Plus+', c1: '#0a2a4a', c2: '#06121f', fg: '#2fb6ff' },
+    { id: '3201812017479', name: 'Mitele', c1: '#2a1340', c2: '#100718', fg: '#ff4fb0' },
+    { id: '3201703012065', name: 'Filmin', c1: '#2b2b2b', c2: '#0c0c0c', fg: '#ffffff' },
+    { id: '3202211029216', name: 'SkyShowtime', c1: '#1d1240', c2: '#0b0718', fg: '#ffffff' },
+    { id: '3201908019041', name: 'Crunchyroll', c1: '#3a1f0a', c2: '#140b04', fg: '#ff8a1f' },
+    { id: '3202203026841', name: 'Twitch', c1: '#2c1650', c2: '#10081f', fg: '#b28bff' },
+    { id: '3201606009910', name: 'Rakuten TV', c1: '#3a0b14', c2: '#140407', fg: '#ff3b5c' },
+    { id: 'AprZAARz4r.Jellyfin', name: 'Jellyfin', c1: '#1b1640', c2: '#0a0818', fg: '#8fb4ff' }
+  ];
+
+  // Si la API local no respondiera, se muestran las apps que tenía esta tele al crear Calma.
+  var FALLBACK_INSTALLED = ['3201907018807', '3201910019365', '3201901017640', '3201601007230',
+    '3201807016597', 'IkWsFHtOY9.Stremio', '3201512006963', '3201808016802', '3201606009684',
+    'GHI3a0zMSx.XboxGamePass', '111299001912'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage'), grid = $('grid'), bar = $('bar'), menu = $('menu');
+
+  // ---------- Estado persistente ----------
+  var store = loadStore();
+  function loadStore() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') s = {};
+    if (!Array.isArray(s.order)) s.order = [];
+    if (!Array.isArray(s.hidden)) s.hidden = [];
+    if (!Array.isArray(s.known)) s.known = [];
+    if (!s.theme) s.theme = 'noche';
+    s.autolaunch = !!s.autolaunch;
+    return s;
+  }
+  function saveStore() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  // ---------- Modelo ----------
+  var items = {};          // key -> item
+  var order = [];          // keys en orden
+  var ownModule = ownModuleName();
+  var ws = null, wsTries = 0, modules = [];
+  var appsDone = false, modsDone = false, isReady = false, apiOk = true;
+
+  function maybeReady(force) {
+    if (isReady || !appsDone || (!modsDone && !force)) return;
+    isReady = true;
+    refresh();
+    stage.className = 'ready';
+    if (!apiOk) toast('No pude consultar la tele; muestro tus apps conocidas', true);
+    else if (!store.welcomed) { store.welcomed = true; saveStore(); toast('Bienvenido a Calma · sube del todo para más opciones'); }
+  }
+
+  var ui = {
+    zone: 'grid',          // grid | bar | menu | settings | privacy
+    edit: false,
+    picked: false,
+    gi: 0,                 // índice en la rejilla
+    bi: 0,                 // índice en la barra
+    mi: 0,                 // índice en el menú de edición
+    si: 0,                 // índice en ajustes
+    scrollRow: 0,
+    touched: false         // ¿ha usado ya el mando?
+  };
+
+  function ownModuleName() {
+    var m = location.pathname.match(/^\/module\/([^\/]+)\//);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  function norm(s) {
+    return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  // Evita mostrar un nombre equivocado si un id del catálogo corresponde a otra app.
+  function nameMatches(catalogName, apiName) {
+    var a = norm(catalogName), b = norm(apiName);
+    if (!b) return true;
+    var first = a.split(' ')[0];
+    return b.indexOf(first) !== -1 || a.indexOf(b.split(' ')[0]) !== -1;
+  }
+
+  function isTizenTube(mod) {
+    return /tizentube/i.test(mod.fullName || '') || /tizentube/i.test(mod.appName || '');
+  }
+
+  function addApp(app, running) {
+    items['app:' + app.id] = {
+      key: 'app:' + app.id, kind: 'app', appId: app.id, name: app.name,
+      c1: app.c1, c2: app.c2, fg: app.fg, upper: !!app.upper, running: !!running
+    };
+  }
+
+  function addModule(mod) {
+    var tt = isTizenTube(mod);
+    items['mod:' + mod.fullName] = {
+      key: 'mod:' + mod.fullName, kind: 'module', module: mod,
+      name: tt ? 'YouTube' : (mod.appName || mod.name),
+      tag: tt ? 'sin anuncios' : 'módulo',
+      sub: tt ? 'YouTube sin anuncios ni patrocinios · vía TizenBrew' : (mod.description || 'Módulo de TizenBrew'),
+      c1: tt ? '#3a0c0c' : '#23263a', c2: tt ? '#120303' : '#0d0f18', fg: tt ? '#ff4b42' : '#ffffff', tt: tt
+    };
+  }
+
+  // Orden por defecto: YouTube sin anuncios primero, luego el catálogo, luego otros módulos.
+  function defaultRank(key) {
+    var it = items[key];
+    if (it.kind === 'module') return it.tt ? -1 : 1000;
+    for (var i = 0; i < CATALOG.length; i++) if ('app:' + CATALOG[i].id === key) return i;
+    return 999;
+  }
+
+  function hasTizenTube() {
+    for (var k in items) if (items[k].tt) return true;
+    return false;
+  }
+
+  function rebuildOrder() {
+    var keys = Object.keys(items);
+    // Apps nuevas: decidir visibilidad la primera vez que aparecen.
+    keys.forEach(function (k) {
+      if (store.known.indexOf(k) === -1) {
+        store.known.push(k);
+        if (k === 'app:111299001912' && hasTizenTube() && store.hidden.indexOf(k) === -1) store.hidden.push(k);
+      }
+    });
+    // Si TizenTube aparece después que YouTube, ocultar el YouTube con anuncios (una sola vez).
+    if (hasTizenTube() && !store.ytAuto && items['app:111299001912']) {
+      store.ytAuto = true;
+      if (store.hidden.indexOf('app:111299001912') === -1) store.hidden.push('app:111299001912');
+    }
+    // store.order es la lista maestra: conserva también las apps que aún no han cargado
+    // (los módulos llegan por websocket y las apps por la API, en cualquier orden).
+    var fresh = keys.filter(function (k) { return store.order.indexOf(k) === -1; })
+      .sort(function (a, b) { return defaultRank(a) - defaultRank(b); });
+    fresh.forEach(function (k) {
+      var r = defaultRank(k), pos = store.order.length;
+      for (var i = 0; i < store.order.length; i++) {
+        var other = store.order[i];
+        if (items[other] && defaultRank(other) > r) { pos = i; break; }
+      }
+      store.order.splice(pos, 0, k);
+    });
+    order = store.order.filter(function (k) { return items[k]; });
+    saveStore();
+  }
+
+  function shownKeys() {
+    if (ui.edit) return order.slice();
+    return order.filter(function (k) { return store.hidden.indexOf(k) === -1; });
+  }
+
+  // ---------- Red ----------
+  function request(url, opts, timeoutMs) {
+    opts = opts || {};
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open(opts.method || 'GET', url, true);
+      xhr.timeout = timeoutMs || 2500;
+      xhr.onload = function () { resolve({ status: xhr.status, text: xhr.responseText }); };
+      xhr.onerror = function () { reject(new Error('red')); };
+      xhr.ontimeout = function () { reject(new Error('timeout')); };
+      xhr.send(opts.body || null);
+    });
+  }
+
+  function detectApps() {
+    var checks = CATALOG.map(function (app) {
+      return request(API + '/applications/' + encodeURIComponent(app.id), null, 2500).then(function (r) {
+        if (r.status !== 200) return { reachable: true, app: null };
+        var info = null;
+        try { info = JSON.parse(r.text); } catch (e) { info = null; }
+        if (!info || !nameMatches(app.name, info.name)) return { reachable: true, app: null };
+        return { reachable: true, app: app, running: !!info.running };
+      }, function () { return { reachable: false }; });
+    });
+    return Promise.all(checks).then(function (res) {
+      var reachable = res.some(function (r) { return r.reachable; });
+      Object.keys(items).forEach(function (k) { if (items[k].kind === 'app') delete items[k]; });
+      if (!reachable) {
+        CATALOG.forEach(function (app) { if (FALLBACK_INSTALLED.indexOf(app.id) !== -1) addApp(app, false); });
+        return false;
+      }
+      res.forEach(function (r) { if (r.app) addApp(r.app, r.running); });
+      return true;
+    });
+  }
+
+  function refreshRunning() {
+    Object.keys(items).forEach(function (k) {
+      var it = items[k];
+      if (it.kind !== 'app') return;
+      request(API + '/applications/' + encodeURIComponent(it.appId), null, 2000).then(function (r) {
+        if (r.status !== 200) return;
+        try { it.running = !!JSON.parse(r.text).running; } catch (e) { return; }
+        var el = grid.querySelector('[data-key="' + k + '"]');
+        if (el) el.className = tileClass(it, el.className.indexOf('focus') !== -1);
+        if (ui.zone === 'grid') updateShelf();
+      }, function () {});
+    });
+  }
+
+  // ---------- Conexión con TizenBrew ----------
+  function wsSend(obj) {
+    if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; }
+    return false;
+  }
+
+  function connectWS() {
+    try { ws = new WebSocket(WS_URL); } catch (e) { ws = null; return; }
+    ws.onopen = function () { wsTries = 0; wsSend({ type: EV.GetModules, payload: false }); };
+    ws.onmessage = function (m) {
+      var d;
+      try { d = JSON.parse(m.data); } catch (e) { return; }
+      if (d.type === EV.GetModules) {
+        if (d.payload === null) { setTimeout(function () { wsSend({ type: EV.GetModules }); }, 500); return; }
+        modules = Array.isArray(d.payload) ? d.payload : [];
+        wsSend({ type: EV.Ready });
+        Object.keys(items).forEach(function (k) { if (items[k].kind === 'module') delete items[k]; });
+        modules.forEach(function (mod) {
+          if (!mod || mod.fullName === ownModule || mod.appName === 'Unknown Module' || !mod.appPath) return;
+          addModule(mod);
+        });
+        modsDone = true;
+        refresh();
+        maybeReady(false);
+      } else if (d.type === EV.LaunchModule) {
+        // Algunos módulos piden que la navegación la haga el cliente.
+        for (var i = 0; i < modules.length; i++) {
+          if (modules[i].fullName === d.payload || modules[i].name === d.payload) { go(modules[i].appPath); break; }
+        }
+      } else if (d.type === EV.Error) {
+        if (window.console) console.warn('TizenBrew:', d.payload);
+      }
+    };
+    ws.onclose = function () {
+      ws = null;
+      if (wsTries < 5) { wsTries++; setTimeout(connectWS, 1500 * wsTries); }
+    };
+    ws.onerror = function () { /* onclose reintenta */ };
+  }
+
+  // ---------- Lanzar ----------
+  function registerKeys(keys) {
+    try {
+      if (window.tizen && tizen.tvinputdevice) (keys || []).forEach(function (k) { try { tizen.tvinputdevice.registerKey(k); } catch (e) {} });
+    } catch (e) {}
+  }
+
+  function go(url) {
+    // Espera a que el mensaje al servicio salga antes de navegar.
+    var t0 = Date.now();
+    (function wait() {
+      if (ws && ws.bufferedAmount > 0 && Date.now() - t0 < 600) return setTimeout(wait, 30);
+      setTimeout(function () { location.href = url; }, 120);
+    })();
+  }
+
+  function launch(it) {
+    if (it.kind === 'module') return launchModule(it);
+    toast('Abriendo ' + it.name + '…');
+    var viaApi = function () {
+      request(API + '/applications/' + encodeURIComponent(it.appId), { method: 'POST' }, 3000).then(function (r) {
+        if (r.status < 200 || r.status >= 300) toast('No se pudo abrir ' + it.name, true);
+      }, function () { toast('No se pudo abrir ' + it.name, true); });
+    };
+    try {
+      if (window.tizen && tizen.application && typeof tizen.application.launch === 'function') {
+        tizen.application.launch(it.appId, function () {}, function () { viaApi(); });
+        return;
+      }
+    } catch (e) { /* sin API tizen: plan B */ }
+    viaApi();
+  }
+
+  function launchModule(it) {
+    var mod = it.module;
+    registerKeys(mod.keys);
+    if (!wsSend({ type: EV.LaunchModule, payload: mod })) { toast('TizenBrew no responde. Ábrelo de nuevo.', true); return; }
+    toast('Abriendo ' + it.name + (it.tt ? ' sin anuncios…' : '…'));
+    if (!mod.evaluateScriptOnDocumentStart) go(mod.appPath);
+  }
+
+  // ---------- Pintado ----------
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function tileClass(it, focused) {
+    var c = 'tile';
+    if (it.running) c += ' running';
+    if (store.hidden.indexOf(it.key) !== -1) c += ' off';
+    if (focused) c += ' focus';
+    if (focused && ui.picked) c += ' picked';
+    return c;
+  }
+
+  function tileHTML(it) {
+    var hidden = store.hidden.indexOf(it.key) !== -1;
+    var tag = ui.edit && hidden ? 'oculta' : it.tag;
+    var nameStyle = 'color:' + it.fg + (it.upper ? ';text-transform:uppercase;letter-spacing:3px;font-weight:800' : '');
+    return '<div class="face" style="background:linear-gradient(140deg,' + it.c1 + ' 0%,' + it.c2 + ' 100%)">' +
+      '<div class="sheen"></div>' +
+      (tag ? '<div class="tag">' + esc(tag) + '</div>' : '') +
+      '<div class="dot"></div>' +
+      '<div class="name" style="' + nameStyle + '">' + esc(it.name) + '</div></div>';
+  }
+
+  function renderGrid() {
+    var keys = shownKeys();
+    if (ui.gi >= keys.length) ui.gi = Math.max(0, keys.length - 1);
+    var html = '';
+    keys.forEach(function (k, i) {
+      var it = items[k];
+      html += '<div class="' + tileClass(it, ui.zone === 'grid' && i === ui.gi) + '" data-key="' + esc(k) + '" data-i="' + i + '">' + tileHTML(it) + '</div>';
+    });
+    grid.innerHTML = html;
+    scrollToFocus();
+  }
+
+  function updateFocus() {
+    var keys = shownKeys();
+    var nodes = grid.children;
+    for (var i = 0; i < nodes.length; i++) nodes[i].className = tileClass(items[keys[i]], ui.zone === 'grid' && i === ui.gi);
+    var pills = bar.children;
+    for (var j = 0; j < pills.length; j++) pills[j].className = 'pill' + (ui.zone === 'bar' && j === ui.bi ? ' focus' : '');
+    scrollToFocus();
+    updateShelf();
+  }
+
+  function scrollToFocus() {
+    var row = Math.floor(ui.gi / COLS);
+    if (row < ui.scrollRow) ui.scrollRow = row;
+    if (row > ui.scrollRow + VISIBLE_ROWS - 1) ui.scrollRow = row - VISIBLE_ROWS + 1;
+    grid.style.transform = 'translateY(' + (-ui.scrollRow * ROW_H) + 'px)';
+  }
+
+  function barItems() {
+    return [
+      { id: 'edit', label: ui.edit ? 'Listo' : 'Ordenar', sub: ui.edit ? 'Terminar de ordenar' : 'Ordenar y ocultar apps' },
+      { id: 'theme', label: 'Fondo', sub: 'Cambiar el fondo (ahora: ' + themeName() + ')' },
+      { id: 'settings', label: 'Ajustes', sub: 'Ajustes de Calma y privacidad de la tele' }
+    ];
+  }
+
+  function renderBar() {
+    bar.innerHTML = barItems().map(function (b, i) {
+      return '<div class="pill' + (ui.zone === 'bar' && i === ui.bi ? ' focus' : '') + '" data-bi="' + i + '">' + esc(b.label) + '</div>';
+    }).join('');
+  }
+
+  function setShelf(title, sub) { $('ftitle').textContent = title; $('fsub').textContent = sub; }
+
+  function updateShelf() {
+    if (ui.zone === 'bar') { var b = barItems()[ui.bi]; return setShelf(b.label, b.sub); }
+    if (ui.edit) {
+      var k = shownKeys()[ui.gi], it0 = k ? items[k] : null;
+      if (ui.picked) return setShelf('Moviendo ' + (it0 ? it0.name : ''), 'Usa las flechas para moverla · OK para soltarla');
+      return setShelf('Ordenar apps', 'OK en una app para moverla u ocultarla · Atrás para terminar');
+    }
+    var key = shownKeys()[ui.gi];
+    if (!key) return setShelf('No hay apps que mostrar', 'Sube del todo y entra en Ordenar para volver a mostrarlas');
+    var it = items[key];
+    var sub = it.kind === 'module' ? it.sub : (it.running ? 'Abierta en segundo plano · OK para volver a ella' : 'Pulsa OK para abrir');
+    setShelf(it.name, sub);
+  }
+
+  function refresh() {
+    // Mantener el foco en la misma app aunque lleguen datos nuevos.
+    var focusedKey = shownKeys()[ui.gi];
+    rebuildOrder();
+    if (!ui.touched) ui.gi = 0;
+    else if (focusedKey) {
+      var idx = shownKeys().indexOf(focusedKey);
+      if (idx !== -1) ui.gi = idx;
+    }
+    renderBar();
+    renderGrid();
+    updateShelf();
+  }
+
+  // ---------- Menú de edición ----------
+  function menuItems() {
+    var k = shownKeys()[ui.gi];
+    var hidden = store.hidden.indexOf(k) !== -1;
+    return [
+      { id: 'move', label: 'Mover' },
+      { id: 'toggle', label: hidden ? 'Mostrar' : 'Ocultar' },
+      { id: 'cancel', label: 'Cancelar' }
+    ];
+  }
+  function openMenu() {
+    var el = grid.children[ui.gi];
+    if (!el) return;
+    ui.zone = 'menu'; ui.mi = 0;
+    var col = ui.gi % COLS, row = Math.floor(ui.gi / COLS) - ui.scrollRow;
+    var tileLeft = GRID_X + col * COL_W, tileTop = GRID_Y + row * ROW_H;
+    var left = tileLeft + TILE_W + 30;                    // a la derecha de la app…
+    if (left + 300 > 1890) left = tileLeft - 300 - 30;    // …o a la izquierda si no cabe
+    var top = tileTop - 12;
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    renderMenu();
+    menu.className = 'open';
+  }
+  function renderMenu() {
+    menu.innerHTML = menuItems().map(function (m, i) {
+      return '<div class="mi' + (i === ui.mi ? ' focus' : '') + '" data-mi="' + i + '">' + m.label + '</div>';
+    }).join('');
+  }
+  function closeMenu() { menu.className = ''; ui.zone = 'grid'; updateFocus(); }
+  function menuAction() {
+    var act = menuItems()[ui.mi].id, k = shownKeys()[ui.gi];
+    closeMenu();
+    if (act === 'move') { ui.picked = true; updateFocus(); }
+    else if (act === 'toggle') {
+      var i = store.hidden.indexOf(k);
+      if (i === -1) store.hidden.push(k); else store.hidden.splice(i, 1);
+      saveStore(); renderGrid(); updateShelf();
+    }
+  }
+
+  function moveTile(delta) {
+    var keys = shownKeys(), to = ui.gi + delta;
+    if (to < 0 || to >= keys.length) return;
+    var a = store.order.indexOf(keys[ui.gi]), b = store.order.indexOf(keys[to]);
+    var tmp = store.order[a]; store.order[a] = store.order[b]; store.order[b] = tmp;
+    order = store.order.filter(function (k) { return items[k]; });
+    saveStore();
+    ui.gi = to;
+    renderGrid(); updateShelf();
+  }
+
+  function setEdit(on) {
+    ui.edit = on; ui.picked = false;
+    var key = shownKeys()[ui.gi];
+    // Mantener el foco en la misma app al cambiar de modo.
+    var keysAfter = on ? order.slice() : order.filter(function (k) { return store.hidden.indexOf(k) === -1; });
+    var idx = keysAfter.indexOf(key);
+    ui.gi = idx === -1 ? 0 : idx;
+    renderBar(); renderGrid(); updateFocus();
+    if (on) toast('Ordenar: OK en una app para moverla u ocultarla');
+  }
+
+  // ---------- Fondo ----------
+  function themeName() {
+    for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === store.theme) return THEMES[i].name;
+    return THEMES[0].name;
+  }
+  function applyTheme() {
+    var bgs = document.querySelectorAll('.bg');
+    var found = false;
+    for (var i = 0; i < bgs.length; i++) {
+      var on = bgs[i].getAttribute('data-theme') === store.theme;
+      if (on) found = true;
+      bgs[i].className = 'bg bg-' + bgs[i].getAttribute('data-theme') + (on ? ' on' : '');
+    }
+    if (!found) { store.theme = 'noche'; applyTheme(); }
+  }
+  function nextTheme() {
+    var i = 0;
+    for (var j = 0; j < THEMES.length; j++) if (THEMES[j].id === store.theme) i = j;
+    store.theme = THEMES[(i + 1) % THEMES.length].id;
+    saveStore(); applyTheme(); renderBar(); updateShelf();
+    toast('Fondo: ' + themeName());
+  }
+
+  // ---------- Ajustes ----------
+  function settingsItems() {
+    return [
+      { id: 'autolaunch', label: 'Abrir Calma al abrir TizenBrew', v: store.autolaunch ? 'Sí' : 'No' },
+      { id: 'theme', label: 'Fondo', v: themeName() },
+      { id: 'edit', label: 'Ordenar y ocultar apps', v: '›' },
+      { id: 'privacy', label: 'Privacidad de la tele', v: '›' },
+      { id: 'reload', label: 'Volver a buscar apps', v: '›' },
+      { id: 'reset', label: 'Restablecer orden y apps ocultas', v: '' },
+      { id: 'tizenbrew', label: 'Ir al menú de TizenBrew', v: '›' }
+    ];
+  }
+  function renderSettings() {
+    var html = '<h2>Ajustes</h2><div class="lead">Calma es tu inicio limpio: solo tus apps, sin anuncios ni recomendaciones.</div>';
+    settingsItems().forEach(function (s, i) {
+      html += '<div class="row' + (i === ui.si ? ' focus' : '') + '" data-si="' + i + '"><span>' + esc(s.label) + '</span><span class="v">' + esc(s.v) + '</span></div>';
+    });
+    html += '<div class="foot">Calma ' + VERSION + (ownModule ? ' · módulo ' + esc(ownModule) : ' · abierto fuera de TizenBrew') + '</div>';
+    $('settings').innerHTML = html;
+  }
+  function openSettings() { ui.zone = 'settings'; ui.si = 0; renderSettings(); $('settings').className = 'panel open'; $('scrim').className = 'on'; updateFocus(); }
+  function closeSettings() { $('settings').className = 'panel'; $('scrim').className = ''; ui.zone = 'grid'; updateFocus(); }
+  function settingsAction() {
+    var id = settingsItems()[ui.si].id;
+    if (id === 'autolaunch') {
+      if (!ownModule) { toast('Solo funciona dentro de TizenBrew', true); return; }
+      var want = !store.autolaunch;
+      if (!wsSend({ type: EV.ModuleAction, payload: { action: 'autolaunch', module: want ? ownModule : '' } })) {
+        toast('TizenBrew no responde. Ábrelo de nuevo.', true); return;
+      }
+      store.autolaunch = want; saveStore(); renderSettings();
+      toast(want ? 'TizenBrew abrirá Calma directamente' : 'TizenBrew volverá a abrir su menú');
+    } else if (id === 'theme') { nextTheme(); renderSettings(); }
+    else if (id === 'edit') { closeSettings(); setEdit(true); }
+    else if (id === 'privacy') { openPrivacy(); }
+    else if (id === 'reload') { toast('Buscando apps…'); detectApps().then(function () { refresh(); toast('Apps actualizadas'); }); }
+    else if (id === 'reset') {
+      store.order = []; store.hidden = []; store.known = []; store.ytAuto = false; saveStore();
+      ui.gi = 0; ui.scrollRow = 0; refresh(); renderSettings(); toast('Orden restablecido');
+    } else if (id === 'tizenbrew') {
+      if (history.length > 1) history.back(); else toast('Abre TizenBrew desde la lista de apps', true);
+    }
+  }
+
+  function openPrivacy() {
+    $('privacy').innerHTML =
+      '<h2>Privacidad de la tele</h2>' +
+      '<div class="lead">Samsung puede registrar lo que ves (ACR) para personalizar anuncios. Calma no puede cambiar estos ajustes por ti, pero son tres interruptores:</div>' +
+      '<ul class="steps">' +
+      '<li><span class="n">1</span>Abre <b>Ajustes → Asistencia técnica → Términos y políticas</b>.</li>' +
+      '<li><span class="n">2</span>Desactiva <b>Servicios de información de visualización</b>.</li>' +
+      '<li><span class="n">3</span>Desactiva <b>Anuncios basados en intereses</b> y, si no usas la voz, los <b>servicios de reconocimiento de voz</b>.</li>' +
+      '</ul>' +
+      '<div class="note">En teles más nuevas está en Ajustes → General → Condiciones y privacidad. Desactivarlo no quita ninguna app ni función de vídeo.</div>' +
+      '<div class="foot">Atrás para volver</div>';
+    ui.zone = 'privacy';
+    $('privacy').className = 'panel open';
+  }
+  function closePrivacy() { $('privacy').className = 'panel'; ui.zone = 'settings'; renderSettings(); }
+
+  // ---------- Avisos ----------
+  var toastTimer = null;
+  function toast(msg, isError) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'show' + (isError ? ' error' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = isError ? 'error' : ''; }, isError ? 3800 : 2600);
+  }
+
+  // ---------- Reloj ----------
+  var dateFmt = null;
+  try { dateFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { dateFmt = null; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function greeting(h) { return h >= 6 && h < 13 ? 'Buenos días' : (h >= 13 && h < 21 ? 'Buenas tardes' : 'Buenas noches'); }
+  var clockTimer = null;
+  function tick() {
+    var d = new Date();
+    $('time').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var ds = dateFmt ? dateFmt.format(d) : d.toDateString();
+    $('date').textContent = greeting(d.getHours()) + ' · ' + ds;
+    clearTimeout(clockTimer);
+    clockTimer = setTimeout(tick, (60 - d.getSeconds()) * 1000 + 50);
+  }
+
+  // ---------- Teclas ----------
+  function keyFromEvent(e) {
+    var c = e.keyCode || e.which;
+    if (c === KEY.BACKSPACE || c === KEY.ESC) return KEY.BACK;
+    // Atajos de teclado de PC para probar sin mando: 1-4 = colores.
+    if (c === 49) return KEY.RED;
+    if (c === 50) return KEY.GREEN;
+    if (c === 51) return KEY.YELLOW;
+    if (c === 52) return KEY.BLUE;
+    return c;
+  }
+
+  function handleKey(k) {
+    // Atajos de colores (si el mando los tiene)
+    if (k === KEY.BLUE && (ui.zone === 'grid' || ui.zone === 'bar')) return nextTheme();
+    if (k === KEY.GREEN) {
+      if (ui.zone === 'settings') return closeSettings();
+      if (ui.zone === 'grid' || ui.zone === 'bar') { if (ui.edit) setEdit(false); return openSettings(); }
+    }
+    if (k === KEY.YELLOW && (ui.zone === 'grid' || ui.zone === 'bar')) { ui.zone = 'grid'; return setEdit(!ui.edit); }
+
+    var keys = shownKeys(), n = keys.length;
+    switch (ui.zone) {
+      case 'grid': {
+        var col = ui.gi % COLS, row = Math.floor(ui.gi / COLS);
+        if (ui.picked) {
+          if (k === KEY.LEFT && col > 0) moveTile(-1);
+          else if (k === KEY.RIGHT && col < COLS - 1) moveTile(1);
+          else if (k === KEY.UP) moveTile(-COLS);
+          else if (k === KEY.DOWN) moveTile(Math.min(COLS, n - 1 - ui.gi));
+          else if (k === KEY.ENTER || k === KEY.BACK) { ui.picked = false; updateFocus(); toast('Colocada'); }
+          return;
+        }
+        if (k === KEY.LEFT) { if (col > 0) ui.gi--; }
+        else if (k === KEY.RIGHT) { if (col < COLS - 1 && ui.gi + 1 < n) ui.gi++; }
+        else if (k === KEY.UP) {
+          if (row > 0) ui.gi -= COLS;
+          else { ui.zone = 'bar'; ui.bi = Math.min(ui.bi, barItems().length - 1); }
+        } else if (k === KEY.DOWN) {
+          if (ui.gi + COLS < n) ui.gi += COLS;
+          else if (row < Math.floor((n - 1) / COLS)) ui.gi = n - 1;
+        } else if (k === KEY.ENTER) {
+          if (!n) { ui.zone = 'bar'; }
+          else if (ui.edit) { openMenu(); return; }
+          else { launch(items[keys[ui.gi]]); return; }
+        } else if (k === KEY.BACK) {
+          if (ui.edit) { setEdit(false); toast('Orden guardado'); return; }
+          return; // Calma es el inicio: Atrás no hace nada aquí.
+        } else return;
+        updateFocus();
+        return;
+      }
+      case 'bar': {
+        var bl = barItems().length;
+        if (k === KEY.LEFT && ui.bi > 0) ui.bi--;
+        else if (k === KEY.RIGHT && ui.bi < bl - 1) ui.bi++;
+        else if (k === KEY.DOWN || k === KEY.BACK) ui.zone = 'grid';
+        else if (k === KEY.ENTER) {
+          var id = barItems()[ui.bi].id;
+          if (id === 'edit') { ui.zone = 'grid'; setEdit(!ui.edit); return; }
+          if (id === 'theme') { nextTheme(); return; }
+          if (id === 'settings') { openSettings(); return; }
+        } else return;
+        updateFocus();
+        return;
+      }
+      case 'menu': {
+        var ml = menuItems().length;
+        if (k === KEY.UP && ui.mi > 0) { ui.mi--; renderMenu(); }
+        else if (k === KEY.DOWN && ui.mi < ml - 1) { ui.mi++; renderMenu(); }
+        else if (k === KEY.ENTER) menuAction();
+        else if (k === KEY.BACK || k === KEY.LEFT || k === KEY.RIGHT) closeMenu();
+        return;
+      }
+      case 'settings': {
+        var sl = settingsItems().length;
+        if (k === KEY.UP && ui.si > 0) { ui.si--; renderSettings(); }
+        else if (k === KEY.DOWN && ui.si < sl - 1) { ui.si++; renderSettings(); }
+        else if (k === KEY.ENTER) settingsAction();
+        else if (k === KEY.BACK || k === KEY.LEFT) closeSettings();
+        return;
+      }
+      case 'privacy': {
+        if (k === KEY.BACK || k === KEY.ENTER || k === KEY.LEFT) closePrivacy();
+        return;
+      }
+    }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    var k = keyFromEvent(e);
+    var handled = [KEY.LEFT, KEY.UP, KEY.RIGHT, KEY.DOWN, KEY.ENTER, KEY.BACK, KEY.RED, KEY.GREEN, KEY.YELLOW, KEY.BLUE];
+    if (handled.indexOf(k) === -1) return;
+    e.preventDefault();
+    ui.touched = true;
+    handleKey(k);
+  });
+
+  // Ratón / puntero (opcional)
+  document.addEventListener('click', function (e) {
+    ui.touched = true;
+    var t = e.target;
+    while (t && t !== document.body) {
+      if (t.getAttribute) {
+        if (t.getAttribute('data-i') !== null && ui.zone === 'grid') { ui.gi = +t.getAttribute('data-i'); updateFocus(); return handleKey(KEY.ENTER); }
+        if (t.getAttribute('data-bi') !== null) { ui.zone = 'bar'; ui.bi = +t.getAttribute('data-bi'); updateFocus(); return handleKey(KEY.ENTER); }
+        if (t.getAttribute('data-mi') !== null) { ui.mi = +t.getAttribute('data-mi'); return handleKey(KEY.ENTER); }
+        if (t.getAttribute('data-si') !== null) { ui.si = +t.getAttribute('data-si'); return handleKey(KEY.ENTER); }
+      }
+      t = t.parentNode;
+    }
+  });
+
+  // ---------- Arranque ----------
+  function fit() {
+    var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080) || 1;
+    stage.style.transform = 'scale(' + s + ')';
+    stage.style.left = Math.round((window.innerWidth - 1920 * s) / 2) + 'px';
+    stage.style.top = Math.round((window.innerHeight - 1080 * s) / 2) + 'px';
+  }
+  window.addEventListener('resize', fit);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { tick(); refreshRunning(); }
+  });
+
+  // Gancho para pruebas automáticas
+  window.__calma = { handleKey: handleKey, KEY: KEY, ui: ui, store: function () { return store; }, order: function () { return order.slice(); }, shown: shownKeys };
+
+  fit();
+  applyTheme();
+  registerKeys(['ColorF0Red', 'ColorF1Green', 'ColorF2Yellow', 'ColorF3Blue']);
+  tick();
+  renderBar();
+  updateShelf();
+  connectWS();
+  detectApps().then(function (ok) {
+    apiOk = ok;
+    appsDone = true;
+    refresh();
+    maybeReady(false);
+    // Si TizenBrew tarda en dar sus módulos, no hacer esperar más de 1,5 s.
+    setTimeout(function () { maybeReady(true); }, 1500);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+{ "name": "calma-dev", "private": true, "type": "commonjs",
+  "dependencies": { "ws": "^8.18.0", "playwright-core": "^1.50.0", "acorn": "^8.14.0" } }

@@ -1,0 +1,14 @@
+{
+  "name": "calma-tv",
+  "version": "1.0.0",
+  "appName": "Calma",
+  "description": "Inicio limpio y rápido para tu tele Samsung: tus apps, YouTube sin anuncios y nada de publicidad en el inicio.",
+  "packageType": "app",
+  "appPath": "app/index.html",
+  "keys": [
+    "ColorF0Red",
+    "ColorF1Green",
+    "ColorF2Yellow",
+    "ColorF3Blue"
+  ]
+}
