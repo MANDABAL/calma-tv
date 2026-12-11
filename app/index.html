@@ -46,7 +46,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 .pill.focus:after{opacity:1}
 
 /* Título del estante */
-#shelf{position:absolute;left:116px;top:262px;width:1360px}
+#shelf{position:absolute;left:116px;top:262px;width:1000px}
 #ftitle{font-size:88px;font-weight:300;letter-spacing:-1.5px;line-height:1.1;padding-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #fsub{margin-top:4px;font-size:29px;line-height:1.3;color:rgba(236,239,246,.74);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -56,7 +56,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   grid-column-gap:45px;grid-row-gap:60px;transition:transform .5s cubic-bezier(.22,1,.36,1)}
 /* Dock: placa oscura tras la primera fila */
 #grid:before{content:"";position:absolute;left:-22px;top:-20px;width:1724px;height:218px;border-radius:44px;
-  background:rgba(14,15,19,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(255,255,255,.05)}
+  background:rgba(14,15,19,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(255,255,255,.05);transition:opacity .3s}
 .tile{position:relative;z-index:1;width:300px;height:180px;border-radius:26px;will-change:transform;
   transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .3s}
 .tile .face{position:absolute;left:0;top:0;width:300px;height:180px;border-radius:26px;overflow:hidden;
@@ -86,7 +86,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 @keyframes jiggle{0%{transform:translateY(-12px) scale(1.16) rotate(-1.4deg)}100%{transform:translateY(-12px) scale(1.16) rotate(1.4deg)}}
 
 /* Menú contextual (cristal) */
-#menu{position:absolute;z-index:20;width:320px;padding:12px;border-radius:32px;background:#2e3038;
+#menu{position:absolute;z-index:20;width:380px;padding:12px;border-radius:32px;background:#2e3038;
   box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.12);display:none}
 #menu.open{display:block;animation:pop .26s cubic-bezier(.22,1,.36,1)}
 @keyframes pop{0%{opacity:0;transform:scale(.94)}100%{opacity:1;transform:scale(1)}}
@@ -130,6 +130,38 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast.error{background:rgba(150,32,42,.88)}
 .panel.open ~ #toast{left:540px;max-width:960px}
+
+/* Carpetas */
+.tile.folder .face{background:rgba(255,255,255,.13)!important;background-image:linear-gradient(155deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.06) 100%)!important}
+.mini{position:absolute;width:74px;height:40px;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.tile .fname{position:absolute;left:14px;right:14px;bottom:12px;height:34px;line-height:34px;text-align:center;font-size:24px;font-weight:600;color:#fff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fold{position:absolute;left:0;top:0;width:1920px;height:1080px;background:rgba(4,5,9,.8);opacity:0;transition:opacity .4s;pointer-events:none}
+#stage.infolder #fold{opacity:1}
+#stage.infolder #grid:before{opacity:0}
+
+/* Recientes (estante superior) */
+#recent{position:absolute;right:120px;top:248px;text-align:right;white-space:nowrap;transition:opacity .3s}
+#recent.off{opacity:0}
+#recent .rl{margin:0 4px 14px 0;font-size:21px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:rgba(236,239,246,.55)}
+.rc{display:inline-block;vertical-align:top;width:156px;height:94px;margin-left:18px;padding:0 10px;box-sizing:border-box;border-radius:16px;overflow:hidden;
+  font-size:21px;font-weight:700;line-height:94px;text-align:center;text-overflow:ellipsis;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 14px rgba(0,0,0,.3);transition:transform .3s cubic-bezier(.22,1,.36,1)}
+.rc.focus{transform:translateY(-4px) scale(1.12);box-shadow:inset 0 0 0 2px rgba(255,255,255,.75),0 22px 34px rgba(0,0,0,.55)}
+
+/* Centro de control */
+#control .ctime{padding:56px 58px 0;font-size:84px;font-weight:300;letter-spacing:-2px;line-height:1}
+#control .cdate{padding:10px 58px 18px;font-size:23px;font-weight:500;letter-spacing:2px;text-transform:uppercase;color:rgba(236,239,246,.6)}
+.ccl{padding:14px 58px 10px;font-size:20px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:rgba(236,239,246,.5)}
+.ccr{display:flex;margin:0 46px 12px}
+.ccb{flex:1;position:relative;height:100px;margin:0 6px;border-radius:24px;background:rgba(255,255,255,.09);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;font-size:22px;font-weight:600;color:rgba(242,244,250,.94);overflow:hidden;
+  transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.ccb svg{width:32px;height:32px;margin-bottom:7px}
+.ccb .cv{margin-top:3px;font-size:18px;font-weight:500;opacity:.62}
+.ccb.focus{background:#fff;color:#111216;transform:scale(1.06);box-shadow:0 16px 30px rgba(0,0,0,.4)}
+.ccb.app.focus{box-shadow:inset 0 0 0 3px #fff,0 16px 30px rgba(0,0,0,.4)}
+.ccb.app .cv{opacity:.8}
 </style>
 </head>
 <body>
@@ -143,12 +175,15 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 
   <div id="clock"><div id="greet"></div><div id="time">--:--</div><div id="date"></div></div>
   <div id="bar"></div>
+  <div id="fold"></div>
   <div id="shelf"><div id="ftitle"></div><div id="fsub"></div></div>
+  <div id="recent" class="off"></div>
   <div id="gridclip"><div id="grid"></div></div>
   <div id="menu"></div>
 
   <div id="scrim"></div>
   <div id="settings" class="panel"></div>
+  <div id="control" class="panel"></div>
   <div id="privacy" class="panel"></div>
   <div id="toast"></div>
 </div>
@@ -157,7 +192,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 (function () {
   'use strict';
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.3.0';
   var API = 'http://127.0.0.1:8001/api/v2';
   var WS_URL = 'ws://127.0.0.1:8081';
   var SERVICE = 'http://127.0.0.1:8093';   // servicio de Calma (service/service.js), lo arranca TizenBrew
@@ -169,7 +204,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   var EV = { Ready: -1, GetModules: 4, LaunchModule: 5, StartService: 6, Error: 8, ModuleAction: 10 };
 
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, BACKSPACE: 8, ESC: 27,
-              RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406 };
+              RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406, LONG: -13 };   // LONG = OK mantenido
 
   var THEMES = [
     { id: 'noche', name: 'Noche' }, { id: 'grafito', name: 'Grafito' },
@@ -258,7 +293,21 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     show: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     hide: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
     cancel: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
-    chevron: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>'
+    chevron: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>',
+    control: '<rect x="3" y="4" width="18" height="7" rx="3.5"/><circle cx="16.5" cy="7.5" r="2"/><rect x="3" y="13" width="18" height="7" rx="3.5"/><circle cx="7.5" cy="16.5" r="2"/>',
+    power: '<path d="M12 3.5v8"/><path d="M7.2 6.6a7 7 0 1 0 9.6 0"/>',
+    mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+    voldown: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 12h5"/>',
+    volup: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 12h5M18.5 9.5v5"/>',
+    free: '<path d="M5 7h14M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/><path d="M10.5 11v5M13.5 11v5"/>',
+    wake: '<path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0"/><path d="M12 4v3M4.6 9.6l2 1.4M19.4 9.6l-2 1.4"/>',
+    box: '<path d="M3.5 7.5L12 3.5l8.5 4v9L12 20.5l-8.5-4z"/><path d="M3.5 7.5L12 11.5l8.5-4M12 11.5v9"/>',
+    diag: '<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>',
+    folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    out: '<path d="M14 5h4.5a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+    open: '<path d="M8 5.5l11 6.5-11 6.5z"/>',
+    rename: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'
   };
   function svg(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>'; }
 
@@ -277,6 +326,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     if (!s.theme) s.theme = 'noche';
     s.autolaunch = !!s.autolaunch;
     if (!s.cache || !Array.isArray(s.cache.apps)) s.cache = null;
+    if (!s.folders || typeof s.folders !== 'object') s.folders = {};
+    if (!s.used || typeof s.used !== 'object') s.used = {};
     return s;
   }
   function saveStore() {
@@ -296,11 +347,18 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     refresh();
     stage.className = 'ready';
     if (!apiOk) toast('No pude consultar la tele; muestro tus apps conocidas', true);
-    else if (!store.welcomed) { store.welcomed = true; saveStore(); toast('Bienvenido a Calma · sube del todo para más opciones'); }
+    else if (!store.welcomed) { store.welcomed = true; saveStore(); toast('Bienvenido a Calma · mantén OK en una app para más opciones'); }
   }
 
   var ui = {
-    zone: 'grid',          // grid | bar | menu | settings | privacy
+    zone: 'grid',          // grid | bar | recent | menu | settings | control | privacy
+    folder: null,          // carpeta abierta
+    folderReturn: 0,
+    ri: 0,                 // índice en recientes
+    cr: 0, cc: 0,          // fila/columna en el centro de control
+    menuMode: 'main',      // main | folders
+    subFrom: 'settings',   // a dónde vuelve Atrás desde privacidad/diagnóstico
+    editFromMove: false,
     edit: false,
     picked: false,
     gi: 0,                 // índice en la rejilla
@@ -353,6 +411,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   function defaultRank(key) {
     var it = items[key];
     if (it.kind === 'module') return it.tt ? -1 : 1000;
+    if (it.kind === 'folder') return 500;
     for (var i = 0; i < CATALOG.length; i++) if ('app:' + CATALOG[i].id === key) return i;
     return 999;
   }
@@ -362,7 +421,100 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     return false;
   }
 
+  // ---------- Carpetas ----------
+  var FOLDER_NAMES = ['Series y pelis', 'Música', 'Juegos', 'Vídeos', 'Deportes', 'Niños', 'Gratis', 'Apps'];
+  var CATEGORY = {
+    'Spotify': 'Música', 'Xbox': 'Juegos', 'YouTube': 'Vídeos', 'Twitch': 'Vídeos', 'DAZN': 'Deportes', 'Pluto TV': 'Gratis'
+  };
+  function folderIds() { return Object.keys(store.folders); }
+  function inFolder(k) {
+    for (var f in store.folders) if (store.folders[f].keys.indexOf(k) !== -1) return f;
+    return null;
+  }
+  function folderMembers(fid) {
+    var f = store.folders[fid];
+    return f ? order.filter(function (k) { return f.keys.indexOf(k) !== -1; }) : [];
+  }
+  function syncFolders() {
+    Object.keys(items).forEach(function (k) { if (items[k].kind === 'folder' && !store.folders[items[k].fid]) delete items[k]; });
+    folderIds().forEach(function (fid) {
+      items['folder:' + fid] = { key: 'folder:' + fid, kind: 'folder', fid: fid, name: store.folders[fid].name,
+        c1: '#3a3d48', c2: '#1a1c22', fg: '#ffffff' };
+    });
+  }
+  function suggestName(it) {
+    var base = (it && CATEGORY[it.name]) || (it && it.kind === 'app' ? 'Series y pelis' : 'Apps');
+    var name = base, n = 2;
+    var taken = function (x) { return folderIds().some(function (f) { return store.folders[f].name === x; }); };
+    while (taken(name)) name = base + ' ' + (n++);
+    return name;
+  }
+  function createFolder(k) {
+    var fid = 'f' + Date.now().toString(36), name = suggestName(items[k]);
+    store.folders[fid] = { name: name, keys: [k] };
+    var pos = store.order.indexOf(k);
+    store.order.splice(pos === -1 ? store.order.length : pos, 0, 'folder:' + fid);
+    store.known.push('folder:' + fid);
+    saveStore(); refresh(); focusKey('folder:' + fid);
+    toast('Carpeta «' + name + '» creada · añade más apps desde su menú');
+  }
+  function addToFolder(k, fid) {
+    store.folders[fid].keys.push(k);
+    saveStore(); refresh();
+    toast('Añadida a «' + store.folders[fid].name + '»');
+  }
+  function deleteFolder(fid) {
+    delete store.folders[fid];
+    var i = store.order.indexOf('folder:' + fid);
+    if (i !== -1) store.order.splice(i, 1);
+    delete items['folder:' + fid];
+  }
+  function removeFromFolder(k) {
+    var fid = inFolder(k);
+    if (!fid) return;
+    var f = store.folders[fid];
+    f.keys.splice(f.keys.indexOf(k), 1);
+    store.order.splice(store.order.indexOf(k), 1);
+    store.order.splice(store.order.indexOf('folder:' + fid) + 1, 0, k);
+    if (!f.keys.length) { deleteFolder(fid); if (ui.folder === fid) { ui.folder = null; stage.classList.remove('infolder'); } }
+    saveStore(); refresh();
+    toast('Fuera de la carpeta');
+  }
+  function ungroupFolder(fid) {
+    var f = store.folders[fid], pos = store.order.indexOf('folder:' + fid);
+    var members = store.order.filter(function (k) { return f.keys.indexOf(k) !== -1; });
+    members.forEach(function (k) { store.order.splice(store.order.indexOf(k), 1); });
+    pos = store.order.indexOf('folder:' + fid);
+    Array.prototype.splice.apply(store.order, [pos + 1, 0].concat(members));
+    deleteFolder(fid);
+    saveStore(); refresh();
+    toast('Carpeta deshecha');
+  }
+  function renameFolder(fid) {
+    var f = store.folders[fid], i = FOLDER_NAMES.indexOf(f.name);
+    f.name = FOLDER_NAMES[(i + 1) % FOLDER_NAMES.length];
+    syncFolders(); saveStore();
+  }
+  function openFolder(fid) {
+    ui.folderReturn = ui.gi; ui.folder = fid; ui.gi = 0; ui.scrollRow = 0;
+    stage.classList.add('infolder');
+    renderGrid(); renderRecent(); updateFocus();
+  }
+  function closeFolder() {
+    var fid = ui.folder;
+    ui.folder = null; ui.scrollRow = 0;
+    stage.classList.remove('infolder');
+    var idx = shownKeys().indexOf('folder:' + fid);
+    ui.gi = idx === -1 ? Math.min(ui.folderReturn, Math.max(0, shownKeys().length - 1)) : idx;
+    renderGrid(); renderRecent(); updateFocus();
+  }
+  function focusKey(k) {
+    var idx = shownKeys().indexOf(k);
+    if (idx !== -1) { ui.gi = idx; updateFocus(); }
+  }
+
   function rebuildOrder() {
+    syncFolders();
     var keys = Object.keys(items);
     // Apps nuevas: decidir visibilidad la primera vez que aparecen.
     keys.forEach(function (k) {
@@ -392,9 +544,52 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     saveStore();
   }
 
+  function visibleKey(k) { return ui.edit || store.hidden.indexOf(k) === -1; }
   function shownKeys() {
-    if (ui.edit) return order.slice();
-    return order.filter(function (k) { return store.hidden.indexOf(k) === -1; });
+    if (ui.folder) {
+      var f = store.folders[ui.folder];
+      return f ? order.filter(function (k) { return f.keys.indexOf(k) !== -1 && visibleKey(k); }) : [];
+    }
+    return order.filter(function (k) {
+      if (items[k] && items[k].kind === 'folder') return folderMembers(items[k].fid).some(visibleKey);
+      return !inFolder(k) && visibleKey(k);
+    });
+  }
+  function focusedItem() {
+    if (ui.zone === 'recent') return items[recentKeys()[ui.ri]] || null;
+    return items[shownKeys()[ui.gi]] || null;
+  }
+
+  // ---------- Recientes ----------
+  function recentKeys() {
+    if (ui.folder || ui.edit) return [];
+    return Object.keys(store.used).filter(function (k) {
+      return items[k] && items[k].kind !== 'folder' && store.hidden.indexOf(k) === -1;
+    }).sort(function (a, b) { return store.used[b] - store.used[a]; }).slice(0, 4);
+  }
+  function markUsed(k) {
+    store.used[k] = Date.now();
+    saveStore(); renderRecent();
+  }
+  function ago(t) {
+    var m = Math.round((Date.now() - t) / 60000);
+    if (m < 2) return 'hace un momento';
+    if (m < 60) return 'hace ' + m + ' min';
+    var h = Math.round(m / 60);
+    if (h < 24) return 'hace ' + h + (h === 1 ? ' hora' : ' horas');
+    var d = Math.round(h / 24);
+    return d === 1 ? 'ayer' : 'hace ' + d + ' días';
+  }
+  function renderRecent() {
+    var ks = recentKeys(), el = $('recent');
+    if (!ks.length) { el.className = 'off'; el.innerHTML = ''; if (ui.zone === 'recent') ui.zone = 'grid'; return; }
+    if (ui.ri >= ks.length) ui.ri = ks.length - 1;
+    el.className = '';
+    el.innerHTML = '<div class="rl">Recientes</div>' + ks.map(function (k, i) {
+      var it = items[k], lk = lookOf(it);
+      return '<div class="rc' + (ui.zone === 'recent' && i === ui.ri ? ' focus' : '') + '" data-ri="' + i + '" style="color:' + lk.fg +
+        ';background-color:' + lk.b + ';background-image:linear-gradient(155deg,' + lk.a + ' 0%,' + lk.b + ' 100%)">' + esc(it.name) + '</div>';
+    }).join('');
   }
 
   // ---------- Red ----------
@@ -444,6 +639,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
         var el = grid.querySelector('[data-key="' + k + '"]');
         if (el) el.className = tileClass(it, el.className.indexOf('focus') !== -1);
         if (ui.zone === 'grid') updateShelf();
+        if (ui.zone === 'control') renderControl();
       }, function () {});
     });
   }
@@ -652,6 +848,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   }
 
   function launch(it) {
+    if (it.kind === 'folder') return openFolder(it.fid);
+    markUsed(it.key);
     if (it.kind === 'module') return launchModule(it);
     toast('Abriendo ' + it.name + '…');
     var log = [];
@@ -676,6 +874,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       ['Servicio de TizenBrew', ws && ws.readyState === 1 ? 'conectado (' + modules.length + ' módulos)' : 'desconectado'],
       ['Al encender la tele', (svc.wake ? 'abre Calma' : 'desactivado') + (svc.ok ? ' · señales: ' + svc.signals.join(', ') : '') +
         (svc.wakes.length ? ' · último: ' + new Date(svc.wakes[0].at).toTimeString().slice(0, 5) + ' ' + svc.wakes[0].result : '')],
+      ['Última acción', lastAction ? lastAction.what + ' → ' + (lastAction.ok ? 'ok' : 'falló') + (lastAction.out ? ' · ' + lastAction.out : '') : 'ninguna'],
       ['Último intento', lastLaunch ? lastLaunch.name + ' → ' + (lastLaunch.ok === null ? 'en curso' : (lastLaunch.ok ? 'abierta' : 'falló')) : 'ninguno']
     ];
     var detail = lastLaunch ? (lastLaunch.log.join(' · ') || '—') : '—';
@@ -686,6 +885,129 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       '<div class="foot">Atrás para volver</div>';
     ui.zone = 'privacy';
     $('privacy').className = 'panel open';
+  }
+
+  // ---------- Cerrar apps y teclas de la tele (a través del servicio) ----------
+  var lastAction = null;
+  function closeItem(it, quiet) {
+    if (!quiet) toast('Cerrando ' + it.name + '…');
+    var tid = it.tid || internalIds[it.appId] || '';
+    return request(SERVICE + '/close?id=' + encodeURIComponent(it.appId) + (tid ? '&tid=' + encodeURIComponent(tid) : ''), null, 25000).then(function (r) {
+      var d = parseJSON(r.text) || { ok: false, out: 'HTTP ' + r.status };
+      lastAction = { what: 'Cerrar ' + it.name, ok: d.ok, out: (d.via ? d.via + ' · ' : '') + (d.out || '') };
+      if (d.ok) { it.running = false; refreshTiles(); if (!quiet) toast(it.name + ' cerrada'); }
+      else if (!quiet) toast('Esta tele no me deja cerrar ' + it.name + ' (' + (d.out || '') + ')', true);
+      return !!d.ok;
+    }, function () {
+      lastAction = { what: 'Cerrar ' + it.name, ok: false, out: 'servicio no responde' };
+      if (!quiet) toast('El servicio de Calma no responde. Abre Calma desde TizenBrew.', true);
+      return false;
+    });
+  }
+  function runningApps() {
+    return order.filter(function (k) { return items[k] && items[k].kind === 'app' && items[k].running; }).map(function (k) { return items[k]; });
+  }
+  function freeMemory() {
+    var list = runningApps();
+    if (!list.length) { toast('No hay apps abiertas: la memoria ya está libre'); return; }
+    toast('Cerrando ' + list.length + (list.length === 1 ? ' app…' : ' apps…'));
+    var closed = 0;
+    list.reduce(function (p, it) {
+      return p.then(function () { return closeItem(it, true).then(function (ok) { if (ok) closed++; }); });
+    }, Promise.resolve()).then(function () {
+      if (closed === list.length) toast('Memoria liberada · ' + closed + (closed === 1 ? ' app cerrada' : ' apps cerradas'));
+      else toast('Cerradas ' + closed + ' de ' + list.length + ' · ' + (lastAction ? lastAction.out : ''), true);
+      if (ui.zone === 'control') renderControl();
+    });
+  }
+  function sendTvKey(k, msg) {
+    toast(store.keyOk ? msg : msg + ' · si la tele pregunta, permite «Calma»');
+    request(SERVICE + '/key?k=' + k, null, 25000).then(function (r) {
+      var d = parseJSON(r.text) || { ok: false, out: 'HTTP ' + r.status };
+      lastAction = { what: msg, ok: d.ok, out: (d.via ? d.via + ' · ' : '') + (d.out || '') };
+      if (d.ok) { if (!store.keyOk) { store.keyOk = true; saveStore(); } }
+      else toast('La tele no aceptó la orden (' + (d.out || '') + ')', true);
+    }, function () {
+      lastAction = { what: msg, ok: false, out: 'servicio no responde' };
+      toast('El servicio de Calma no responde. Abre Calma desde TizenBrew.', true);
+    });
+  }
+  function refreshTiles() {
+    var keys = shownKeys(), nodes = grid.children;
+    for (var i = 0; i < nodes.length; i++) if (items[keys[i]]) nodes[i].className = tileClass(items[keys[i]], ui.zone === 'grid' && i === ui.gi);
+    if (ui.zone === 'grid') updateShelf();
+    if (ui.zone === 'control') renderControl();
+  }
+
+  // ---------- Centro de control ----------
+  function ccRows() {
+    var running = runningApps().slice(0, 4);
+    return [
+      { label: 'Tele', btns: [
+        { id: 'power', label: 'Apagar', icon: 'power' }, { id: 'mute', label: 'Silencio', icon: 'mute' },
+        { id: 'voldown', label: 'Bajar', icon: 'voldown' }, { id: 'volup', label: 'Subir', icon: 'volup' }] },
+      { label: 'Abiertas ahora', btns: running.length ? running.map(function (it) {
+        return { id: 'run', key: it.key, label: it.name, v: 'mantén OK para cerrar', app: true };
+      }) : [{ id: 'none', label: 'Nada abierto', icon: 'done' }] },
+      { label: 'Calma', btns: [
+        { id: 'free', label: 'Liberar memoria', icon: 'free', v: running.length ? running.length + (running.length === 1 ? ' abierta' : ' abiertas') : 'todo cerrado' },
+        { id: 'theme', label: 'Fondo', icon: 'theme', v: themeName() }] },
+      { btns: [
+        { id: 'wake', label: 'Al encender', icon: 'wake', v: svc.wake ? 'abre Calma' : 'como siempre' },
+        { id: 'settings', label: 'Ajustes', icon: 'settings' }] },
+      { btns: [
+        { id: 'tizenbrew', label: 'TizenBrew', icon: 'box' },
+        { id: 'diag', label: 'Diagnóstico', icon: 'diag' }] }
+    ];
+  }
+  function renderControl() {
+    var rows = ccRows();
+    if (ui.cr >= rows.length) ui.cr = rows.length - 1;
+    if (ui.cc >= rows[ui.cr].btns.length) ui.cc = rows[ui.cr].btns.length - 1;
+    var d = new Date();
+    var html = '<div class="ctime">' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</div><div class="cdate">' + esc($('date').textContent) + '</div>';
+    rows.forEach(function (r, ri) {
+      if (r.label) html += '<div class="ccl">' + esc(r.label) + '</div>';
+      html += '<div class="ccr">' + r.btns.map(function (b, ci) {
+        var cls = 'ccb' + (b.app ? ' app' : '') + (ui.cr === ri && ui.cc === ci ? ' focus' : '');
+        var style = '';
+        if (b.app) { var lk = lookOf(items[b.key]); style = ' style="color:' + lk.fg + ';background-color:' + lk.b + ';background-image:linear-gradient(155deg,' + lk.a + ' 0%,' + lk.b + ' 100%)"'; }
+        return '<div class="' + cls + '" data-cr="' + ri + '" data-cc="' + ci + '"' + style + '>' + (b.icon ? svg(b.icon) : '') +
+          '<span>' + esc(b.label) + '</span>' + (b.v ? '<span class="cv">' + esc(b.v) + '</span>' : '') + '</div>';
+      }).join('') + '</div>';
+    });
+    $('control').innerHTML = html;
+  }
+  function openControl() {
+    ui.ccFrom = ui.zone === 'bar' ? 'bar' : 'grid';
+    ui.zone = 'control'; ui.cr = 0; ui.cc = 0;
+    renderControl();
+    $('control').className = 'panel open'; $('scrim').className = 'on';
+    updateFocus();
+    refreshRunning();
+    pingService().then(function () { if (ui.zone === 'control') renderControl(); });
+  }
+  function closeControl() {
+    $('control').className = 'panel'; $('scrim').className = '';
+    ui.zone = ui.ccFrom === 'bar' ? 'bar' : 'grid';
+    updateFocus();
+  }
+  function ccAction(long) {
+    var b = ccRows()[ui.cr].btns[ui.cc];
+    if (b.id === 'run') {
+      if (long) return closeItem(items[b.key]);
+      closeControl(); return launch(items[b.key]);
+    }
+    if (b.id === 'power') return sendTvKey('KEY_POWER', 'Apagando la tele…');
+    if (b.id === 'mute') return sendTvKey('KEY_MUTE', 'Silencio');
+    if (b.id === 'voldown') return sendTvKey('KEY_VOLDOWN', 'Bajando volumen');
+    if (b.id === 'volup') return sendTvKey('KEY_VOLUP', 'Subiendo volumen');
+    if (b.id === 'free') return freeMemory();
+    if (b.id === 'theme') { nextTheme(); return renderControl(); }
+    if (b.id === 'wake') return toggleWake(renderControl);
+    if (b.id === 'settings') { closeControl(); return openSettings(); }
+    if (b.id === 'tizenbrew') return goTizenBrew();
+    if (b.id === 'diag') { ui.subFrom = 'control'; return pingService().then(openDiag, openDiag); }
   }
 
   function launchModule(it) {
@@ -701,6 +1023,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
 
   function tileClass(it, focused) {
     var c = 'tile';
+    if (it.kind === 'folder') c += ' folder';
     if (it.running) c += ' running';
     if (store.hidden.indexOf(it.key) !== -1) c += ' off';
     if (focused) c += ' focus';
@@ -708,7 +1031,19 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     return c;
   }
 
+  function folderHTML(it) {
+    var mem = folderMembers(it.fid).filter(visibleKey).slice(0, 6), html = '';
+    mem.forEach(function (k, i) {
+      var lk = lookOf(items[k]);
+      html += '<div class="mini" style="left:' + (24 + (i % 3) * 88) + 'px;top:' + (20 + Math.floor(i / 3) * 52) + 'px;' +
+        'background-color:' + lk.b + ';background-image:linear-gradient(155deg,' + lk.a + ' 0%,' + lk.b + ' 100%)"></div>';
+    });
+    return '<div class="face"><div class="sheen"></div><div class="spec"></div>' + html +
+      '<div class="fname">' + esc(it.name) + '</div></div>';
+  }
+
   function tileHTML(it) {
+    if (it.kind === 'folder') return folderHTML(it);
     var hidden = store.hidden.indexOf(it.key) !== -1;
     var tag = ui.edit && hidden ? 'oculta' : it.tag;
     var lk = lookOf(it), len = String(it.name).length;
@@ -740,6 +1075,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     for (var i = 0; i < nodes.length; i++) nodes[i].className = tileClass(items[keys[i]], ui.zone === 'grid' && i === ui.gi);
     var pills = bar.children;
     for (var j = 0; j < pills.length; j++) pills[j].className = 'pill' + (ui.zone === 'bar' && j === ui.bi ? ' focus' : '');
+    var chips = $('recent').querySelectorAll('.rc');
+    for (var r = 0; r < chips.length; r++) chips[r].className = 'rc' + (ui.zone === 'recent' && r === ui.ri ? ' focus' : '');
     scrollToFocus();
     updateShelf();
   }
@@ -755,7 +1092,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     return [
       { id: 'edit', label: ui.edit ? 'Listo' : 'Ordenar', sub: ui.edit ? 'Terminar de ordenar' : 'Ordenar y ocultar apps' },
       { id: 'theme', label: 'Fondo', sub: 'Cambiar el fondo (ahora: ' + themeName() + ')' },
-      { id: 'settings', label: 'Ajustes', sub: 'Ajustes de Calma y privacidad de la tele' }
+      { id: 'settings', label: 'Ajustes', sub: 'Ajustes de Calma y privacidad de la tele' },
+      { id: 'control', label: 'Control', sub: 'Apagar, volumen, apps abiertas y liberar memoria' }
     ];
   }
 
@@ -771,10 +1109,10 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   // El estante toma la luz de la app enfocada (fundido entre dos capas: solo opacidad).
   var heroColor = '', heroFlip = false;
   function tintHero() {
-    if (ui.zone !== 'grid' && ui.zone !== 'menu') return;
-    var k = shownKeys()[ui.gi];
-    if (!k || !items[k]) return;
-    var c = lookOf(items[k]).glow;
+    if (ui.zone !== 'grid' && ui.zone !== 'menu' && ui.zone !== 'recent') return;
+    var fit = focusedItem();
+    if (!fit) return;
+    var c = lookOf(fit).glow;
     if (c === heroColor) return;
     heroColor = c; heroFlip = !heroFlip;
     var on = $(heroFlip ? 'glowA' : 'glowB'), off = $(heroFlip ? 'glowB' : 'glowA');
@@ -788,12 +1126,20 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     if (ui.edit) {
       var k = shownKeys()[ui.gi], it0 = k ? items[k] : null;
       if (ui.picked) return setShelf('Moviendo ' + (it0 ? it0.name : ''), 'Usa las flechas para moverla · OK para soltarla');
-      return setShelf('Ordenar apps', 'OK en una app para moverla u ocultarla · Atrás para terminar');
+      return setShelf(ui.folder ? 'Ordenar «' + store.folders[ui.folder].name + '»' : 'Ordenar apps',
+        'OK en una app para moverla, ocultarla o meterla en una carpeta · Atrás para terminar');
     }
-    var key = shownKeys()[ui.gi];
-    if (!key) return setShelf('No hay apps que mostrar', 'Sube del todo y entra en Ordenar para volver a mostrarlas');
-    var it = items[key];
-    var sub = it.kind === 'module' ? it.sub : (it.running ? 'Abierta en segundo plano · OK para volver a ella' : 'Pulsa OK para abrir');
+    var it = focusedItem();
+    if (!it) return setShelf('No hay apps que mostrar', 'Sube del todo y entra en Ordenar para volver a mostrarlas');
+    if (it.kind === 'folder') {
+      var n = folderMembers(it.fid).filter(visibleKey).length;
+      return setShelf(it.name, 'Carpeta · ' + n + (n === 1 ? ' app' : ' apps') + ' · OK para abrir');
+    }
+    var used = store.used[it.key];
+    var sub = it.kind === 'module' ? it.sub :
+      (it.running ? 'Abierta · OK para volver a ella · mantén OK para cerrarla' : (used ? 'Usada ' + ago(used) + ' · ' : '') + 'mantén OK para más opciones');
+    if (ui.zone === 'recent') sub = 'Reciente' + (used ? ' · ' + ago(used) : '') + ' · OK para abrir';
+    else if (ui.folder) sub = '«' + store.folders[ui.folder].name + '» · ' + sub + ' · Atrás para salir';
     setShelf(it.name, sub);
   }
 
@@ -806,51 +1152,87 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
       var idx = shownKeys().indexOf(focusedKey);
       if (idx !== -1) ui.gi = idx;
     }
+    if (ui.folder && !store.folders[ui.folder]) { ui.folder = null; stage.classList.remove('infolder'); }
     renderBar();
     renderGrid();
+    renderRecent();
     updateShelf();
   }
 
-  // ---------- Menú de edición ----------
+  // ---------- Menú contextual (mantener OK, o OK en modo ordenar) ----------
   function menuItems() {
-    var k = shownKeys()[ui.gi];
-    var hidden = store.hidden.indexOf(k) !== -1;
-    return [
-      { id: 'move', label: 'Mover' },
-      { id: 'toggle', label: hidden ? 'Mostrar' : 'Ocultar' },
-      { id: 'cancel', label: 'Cancelar' }
-    ];
+    var k = shownKeys()[ui.gi], it = items[k];
+    if (!it) return [{ id: 'cancel', label: 'Cancelar', icon: 'cancel' }];
+    if (ui.menuMode === 'folders') {
+      var list = folderIds().map(function (fid) { return { id: 'to:' + fid, label: store.folders[fid].name, icon: 'folder' }; });
+      list.push({ id: 'newfolder', label: 'Nueva carpeta', icon: 'plus' });
+      list.push({ id: 'back', label: 'Volver', icon: 'cancel' });
+      return list;
+    }
+    var L = [];
+    if (!ui.edit) {
+      L.push({ id: 'open', label: it.kind === 'folder' ? 'Abrir carpeta' : 'Abrir', icon: 'open' });
+      if (it.kind === 'app' && it.running) L.push({ id: 'close', label: 'Cerrar app', icon: 'cancel' });
+    }
+    L.push({ id: 'move', label: 'Mover', icon: 'move' });
+    if (it.kind === 'folder') {
+      L.push({ id: 'rename', label: 'Nombre: ' + it.name, icon: 'rename' });
+      L.push({ id: 'ungroup', label: 'Deshacer carpeta', icon: 'out' });
+    } else {
+      var hidden = store.hidden.indexOf(k) !== -1;
+      L.push({ id: 'toggle', label: hidden ? 'Mostrar' : 'Ocultar', icon: hidden ? 'show' : 'hide' });
+      if (inFolder(k)) L.push({ id: 'unfolder', label: 'Sacar de la carpeta', icon: 'out' });
+      else L.push({ id: 'folders', label: 'Añadir a carpeta…', icon: 'folder' });
+    }
+    L.push({ id: 'cancel', label: 'Cancelar', icon: 'cancel' });
+    return L;
   }
   function openMenu() {
-    var el = grid.children[ui.gi];
-    if (!el) return;
-    ui.zone = 'menu'; ui.mi = 0;
+    if (!grid.children[ui.gi]) return;
+    ui.zone = 'menu'; ui.mi = 0; ui.menuMode = 'main';
+    menu.className = 'open';
+    renderMenu();
+    updateFocus();
+  }
+  function placeMenu() {
     var col = ui.gi % COLS, row = Math.floor(ui.gi / COLS) - ui.scrollRow;
-    var tileLeft = GRID_X + col * COL_W, tileTop = GRID_Y + row * ROW_H;
+    var tileLeft = GRID_X + col * COL_W, tileTop = GRID_Y + row * ROW_H, w = 380;
     var left = tileLeft + TILE_W + 40;                    // a la derecha de la app…
-    if (left + 320 > 1880) left = tileLeft - 320 - 40;    // …o a la izquierda si no cabe
-    var top = tileTop - 18;
+    if (left + w > 1880) left = tileLeft - w - 40;        // …o a la izquierda si no cabe
+    var top = tileTop - 18, h = menu.offsetHeight || 0;
+    if (top + h > 1050) top = Math.max(30, 1050 - h);
     menu.style.left = left + 'px';
     menu.style.top = top + 'px';
-    renderMenu();
-    menu.className = 'open';
   }
   function renderMenu() {
     menu.innerHTML = menuItems().map(function (m, i) {
-      var ic = m.id === 'toggle' ? (m.label === 'Mostrar' ? 'show' : 'hide') : m.id;
-      return '<div class="mi' + (i === ui.mi ? ' focus' : '') + '" data-mi="' + i + '"><span>' + m.label + '</span>' + svg(ic) + '</div>';
+      return '<div class="mi' + (i === ui.mi ? ' focus' : '') + '" data-mi="' + i + '"><span>' + esc(m.label) + '</span>' + svg(m.icon) + '</div>';
     }).join('');
+    placeMenu();
   }
-  function closeMenu() { menu.className = ''; ui.zone = 'grid'; updateFocus(); }
+  function closeMenu() { menu.className = ''; ui.zone = 'grid'; ui.menuMode = 'main'; updateFocus(); }
   function menuAction() {
-    var act = menuItems()[ui.mi].id, k = shownKeys()[ui.gi];
+    var act = menuItems()[ui.mi].id, k = shownKeys()[ui.gi], it = items[k];
+    if (act === 'folders') { ui.menuMode = 'folders'; ui.mi = 0; renderMenu(); return; }
+    if (act === 'back') { ui.menuMode = 'main'; ui.mi = 0; renderMenu(); return; }
+    if (act === 'rename') { renameFolder(it.fid); renderGrid(); renderMenu(); updateShelf(); return; }
     closeMenu();
-    if (act === 'move') { ui.picked = true; updateFocus(); }
-    else if (act === 'toggle') {
+    if (act === 'open') launch(it);
+    else if (act === 'close') closeItem(it);
+    else if (act === 'move') {
+      if (!ui.edit) { ui.editFromMove = true; setEdit(true, true); }
+      ui.picked = true; updateFocus();
+      toast('Usa las flechas para moverla · OK para soltarla');
+    } else if (act === 'toggle') {
       var i = store.hidden.indexOf(k);
       if (i === -1) store.hidden.push(k); else store.hidden.splice(i, 1);
-      saveStore(); renderGrid(); updateShelf();
+      saveStore(); renderGrid(); renderRecent(); updateShelf();
+      if (i === -1 && !ui.edit) toast(it.name + ' oculta · vuelve a mostrarla desde Ordenar');
     }
+    else if (act === 'newfolder') createFolder(k);
+    else if (act.indexOf('to:') === 0) addToFolder(k, act.slice(3));
+    else if (act === 'unfolder') removeFromFolder(k);
+    else if (act === 'ungroup') ungroupFolder(it.fid);
   }
 
   function moveTile(delta) {
@@ -864,15 +1246,15 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     renderGrid(); updateShelf();
   }
 
-  function setEdit(on) {
+  function setEdit(on, quiet) {
     ui.edit = on; ui.picked = false;
+    if (!on) ui.editFromMove = false;
     var key = shownKeys()[ui.gi];
     // Mantener el foco en la misma app al cambiar de modo.
-    var keysAfter = on ? order.slice() : order.filter(function (k) { return store.hidden.indexOf(k) === -1; });
-    var idx = keysAfter.indexOf(key);
+    var idx = shownKeys().indexOf(key);
     ui.gi = idx === -1 ? 0 : idx;
-    renderBar(); renderGrid(); updateFocus();
-    if (on) toast('Ordenar: OK en una app para moverla u ocultarla');
+    renderBar(); renderGrid(); renderRecent(); updateFocus();
+    if (on && !quiet) toast('Ordenar: OK en una app para moverla, ocultarla o meterla en una carpeta');
   }
 
   // ---------- Fondo ----------
@@ -921,13 +1303,11 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     html += '<div class="foot">Calma ' + VERSION + (ownModule ? ' · módulo ' + esc(ownModule) : ' · abierto fuera de TizenBrew') + '</div>';
     $('settings').innerHTML = html;
   }
-  function openSettings() { ui.zone = 'settings'; ui.si = 0; renderSettings(); $('settings').className = 'panel open'; $('scrim').className = 'on'; updateFocus(); }
+  function openSettings() { ui.zone = 'settings'; ui.subFrom = 'settings'; ui.si = 0; renderSettings(); $('settings').className = 'panel open'; $('scrim').className = 'on'; updateFocus(); }
   function closeSettings() { $('settings').className = 'panel'; $('scrim').className = ''; ui.zone = 'grid'; updateFocus(); }
-  function settingsAction() {
-    var id = settingsItems()[ui.si].id;
-    if (id === 'wake') {
-      var wantWake = !svc.wake;
-      request(SERVICE + '/config?wake=' + (wantWake ? 1 : 0), null, 3000).then(function (r) {
+  function toggleWake(after) {
+    var wantWake = !svc.wake;
+    request(SERVICE + '/config?wake=' + (wantWake ? 1 : 0), null, 3000).then(function (r) {
         var d = parseJSON(r.text);
         if (!d || !d.ok) throw new Error('x');
         svc.wake = !!d.wake;
@@ -936,11 +1316,16 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
             wsSend({ type: EV.ModuleAction, payload: { action: 'autolaunch', module: ownModule } })) {
           store.autolaunch = true; saveStore();
         }
-        renderSettings();
+        after();
         toast(svc.wake ? 'Calma se abrirá al encender la tele' : 'La tele volverá a encenderse como siempre');
       }).catch(function () { toast('El servicio de Calma no responde. Abre Calma desde TizenBrew.', true); });
-      return;
-    }
+  }
+  function goTizenBrew() {
+    if (history.length > 1) history.back(); else toast('Abre TizenBrew desde la lista de apps', true);
+  }
+  function settingsAction() {
+    var id = settingsItems()[ui.si].id;
+    if (id === 'wake') return toggleWake(renderSettings);
     if (id === 'autolaunch') {
       if (!ownModule) { toast('Solo funciona dentro de TizenBrew', true); return; }
       var want = !store.autolaunch;
@@ -955,11 +1340,10 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     else if (id === 'diag') { pingService().then(openDiag, openDiag); }
     else if (id === 'reload') { toast('Buscando apps…'); detectApps().then(function () { refresh(); toast('Apps actualizadas'); }); }
     else if (id === 'reset') {
-      store.order = []; store.hidden = []; store.known = []; store.ytAuto = false; saveStore();
+      store.order = []; store.hidden = []; store.known = []; store.ytAuto = false; store.folders = {}; saveStore();
+      ui.folder = null; stage.classList.remove('infolder');
       ui.gi = 0; ui.scrollRow = 0; refresh(); renderSettings(); toast('Orden restablecido');
-    } else if (id === 'tizenbrew') {
-      if (history.length > 1) history.back(); else toast('Abre TizenBrew desde la lista de apps', true);
-    }
+    } else if (id === 'tizenbrew') goTizenBrew();
   }
 
   function openPrivacy() {
@@ -976,7 +1360,11 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
     ui.zone = 'privacy';
     $('privacy').className = 'panel open';
   }
-  function closePrivacy() { $('privacy').className = 'panel'; ui.zone = 'settings'; renderSettings(); }
+  function closePrivacy() {
+    $('privacy').className = 'panel';
+    if (ui.subFrom === 'control') { ui.zone = 'control'; renderControl(); }
+    else { ui.zone = 'settings'; renderSettings(); }
+  }
 
   // ---------- Avisos ----------
   var toastTimer = null;
@@ -1019,6 +1407,10 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   function handleKey(k) {
     // Atajos de colores (si el mando los tiene)
     if (k === KEY.BLUE && (ui.zone === 'grid' || ui.zone === 'bar')) return nextTheme();
+    if (k === KEY.RED) {
+      if (ui.zone === 'control') return closeControl();
+      if (ui.zone === 'grid' || ui.zone === 'bar' || ui.zone === 'recent') { if (ui.picked) return; return openControl(); }
+    }
     if (k === KEY.GREEN) {
       if (ui.zone === 'settings') return closeSettings();
       if (ui.zone === 'grid' || ui.zone === 'bar') { if (ui.edit) setEdit(false); return openSettings(); }
@@ -1034,13 +1426,19 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
           else if (k === KEY.RIGHT && col < COLS - 1) moveTile(1);
           else if (k === KEY.UP) moveTile(-COLS);
           else if (k === KEY.DOWN) moveTile(Math.min(COLS, n - 1 - ui.gi));
-          else if (k === KEY.ENTER || k === KEY.BACK) { ui.picked = false; updateFocus(); toast('Colocada'); }
+          else if (k === KEY.ENTER || k === KEY.BACK) {
+            ui.picked = false;
+            if (ui.editFromMove) { setEdit(false); } else updateFocus();
+            toast('Colocada');
+          }
           return;
         }
         if (k === KEY.LEFT) { if (col > 0) ui.gi--; }
         else if (k === KEY.RIGHT) { if (col < COLS - 1 && ui.gi + 1 < n) ui.gi++; }
         else if (k === KEY.UP) {
           if (row > 0) ui.gi -= COLS;
+          else if (ui.folder) return;
+          else if (recentKeys().length) { ui.zone = 'recent'; ui.ri = Math.min(ui.ri, recentKeys().length - 1); }
           else { ui.zone = 'bar'; ui.bi = Math.min(ui.bi, barItems().length - 1); }
         } else if (k === KEY.DOWN) {
           if (ui.gi + COLS < n) ui.gi += COLS;
@@ -1049,7 +1447,11 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
           if (!n) { ui.zone = 'bar'; }
           else if (ui.edit) { openMenu(); return; }
           else { launch(items[keys[ui.gi]]); return; }
+        } else if (k === KEY.LONG) {
+          if (n) openMenu();
+          return;
         } else if (k === KEY.BACK) {
+          if (ui.folder) { closeFolder(); return; }
           if (ui.edit) { setEdit(false); toast('Orden guardado'); return; }
           return; // Calma es el inicio: Atrás no hace nada aquí.
         } else return;
@@ -1060,21 +1462,49 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
         var bl = barItems().length;
         if (k === KEY.LEFT && ui.bi > 0) ui.bi--;
         else if (k === KEY.RIGHT && ui.bi < bl - 1) ui.bi++;
-        else if (k === KEY.DOWN || k === KEY.BACK) ui.zone = 'grid';
-        else if (k === KEY.ENTER) {
+        else if (k === KEY.DOWN) ui.zone = recentKeys().length ? 'recent' : 'grid';
+        else if (k === KEY.BACK) ui.zone = 'grid';
+        else if (k === KEY.ENTER || k === KEY.LONG) {
           var id = barItems()[ui.bi].id;
           if (id === 'edit') { ui.zone = 'grid'; setEdit(!ui.edit); return; }
           if (id === 'theme') { nextTheme(); return; }
           if (id === 'settings') { openSettings(); return; }
+          if (id === 'control') { openControl(); return; }
         } else return;
         updateFocus();
+        return;
+      }
+      case 'recent': {
+        var rl = recentKeys().length;
+        if (!rl) { ui.zone = 'grid'; }
+        else if (k === KEY.LEFT && ui.ri > 0) ui.ri--;
+        else if (k === KEY.RIGHT && ui.ri < rl - 1) ui.ri++;
+        else if (k === KEY.UP) ui.zone = 'bar';
+        else if (k === KEY.DOWN || k === KEY.BACK) ui.zone = 'grid';
+        else if (k === KEY.ENTER || k === KEY.LONG) { launch(items[recentKeys()[ui.ri]]); return; }
+        else return;
+        updateFocus();
+        return;
+      }
+      case 'control': {
+        var rows = ccRows();
+        if (k === KEY.UP && ui.cr > 0) { ui.cr--; ui.cc = Math.min(ui.cc, rows[ui.cr].btns.length - 1); }
+        else if (k === KEY.DOWN && ui.cr < rows.length - 1) { ui.cr++; ui.cc = Math.min(ui.cc, rows[ui.cr].btns.length - 1); }
+        else if (k === KEY.LEFT && ui.cc > 0) ui.cc--;
+        else if (k === KEY.RIGHT && ui.cc < rows[ui.cr].btns.length - 1) ui.cc++;
+        else if (k === KEY.ENTER) { ccAction(false); return; }
+        else if (k === KEY.LONG) { ccAction(true); return; }
+        else if (k === KEY.BACK) { closeControl(); return; }
+        else return;
+        renderControl();
         return;
       }
       case 'menu': {
         var ml = menuItems().length;
         if (k === KEY.UP && ui.mi > 0) { ui.mi--; renderMenu(); }
         else if (k === KEY.DOWN && ui.mi < ml - 1) { ui.mi++; renderMenu(); }
-        else if (k === KEY.ENTER) menuAction();
+        else if (k === KEY.ENTER || k === KEY.LONG) menuAction();
+        else if (k === KEY.BACK && ui.menuMode === 'folders') { ui.menuMode = 'main'; ui.mi = 0; renderMenu(); }
         else if (k === KEY.BACK || k === KEY.LEFT || k === KEY.RIGHT) closeMenu();
         return;
       }
@@ -1082,19 +1512,39 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
         var sl = settingsItems().length;
         if (k === KEY.UP && ui.si > 0) { ui.si--; renderSettings(); }
         else if (k === KEY.DOWN && ui.si < sl - 1) { ui.si++; renderSettings(); }
-        else if (k === KEY.ENTER) settingsAction();
+        else if (k === KEY.ENTER || k === KEY.LONG) settingsAction();
         else if (k === KEY.BACK || k === KEY.LEFT) closeSettings();
         return;
       }
       case 'privacy': {
-        if (k === KEY.BACK || k === KEY.ENTER || k === KEY.LEFT) closePrivacy();
+        if (k === KEY.BACK || k === KEY.ENTER || k === KEY.LONG || k === KEY.LEFT) closePrivacy();
         return;
       }
     }
   }
 
+  // OK mantenido. Si la tele no manda "keyup", una pulsación sin repeticiones cuenta como corta.
+  var enterHold = null;
+  function holdZone() { return (ui.zone === 'grid' && !ui.picked) || ui.zone === 'control'; }
+  document.addEventListener('keyup', function (e) {
+    if (keyFromEvent(e) !== KEY.ENTER || !enterHold) return;
+    e.preventDefault();
+    clearTimeout(enterHold.timer); enterHold = null;
+    handleKey(KEY.ENTER);
+  });
   document.addEventListener('keydown', function (e) {
     var k = keyFromEvent(e);
+    if (k === KEY.ENTER && (enterHold || holdZone())) {
+      e.preventDefault();
+      ui.touched = true;
+      if (enterHold) { enterHold.repeats++; return; }
+      enterHold = { repeats: 0 };
+      enterHold.timer = setTimeout(function () {
+        var h = enterHold; enterHold = null;
+        if (h) handleKey(h.repeats > 0 ? KEY.LONG : KEY.ENTER);
+      }, 650);
+      return;
+    }
     var handled = [KEY.LEFT, KEY.UP, KEY.RIGHT, KEY.DOWN, KEY.ENTER, KEY.BACK, KEY.RED, KEY.GREEN, KEY.YELLOW, KEY.BLUE];
     if (handled.indexOf(k) === -1) return;
     e.preventDefault();
@@ -1112,6 +1562,8 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
         if (t.getAttribute('data-bi') !== null) { ui.zone = 'bar'; ui.bi = +t.getAttribute('data-bi'); updateFocus(); return handleKey(KEY.ENTER); }
         if (t.getAttribute('data-mi') !== null) { ui.mi = +t.getAttribute('data-mi'); return handleKey(KEY.ENTER); }
         if (t.getAttribute('data-si') !== null) { ui.si = +t.getAttribute('data-si'); return handleKey(KEY.ENTER); }
+        if (t.getAttribute('data-ri') !== null) { ui.zone = 'recent'; ui.ri = +t.getAttribute('data-ri'); return handleKey(KEY.ENTER); }
+        if (t.getAttribute('data-cr') !== null && ui.zone === 'control') { ui.cr = +t.getAttribute('data-cr'); ui.cc = +t.getAttribute('data-cc'); return handleKey(KEY.ENTER); }
       }
       t = t.parentNode;
     }
@@ -1131,7 +1583,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   });
 
   // Gancho para pruebas automáticas
-  window.__calma = { svc: function () { return svc; }, handleKey: handleKey, KEY: KEY, ui: ui, store: function () { return store; }, order: function () { return order.slice(); }, shown: shownKeys };
+  window.__calma = { focus: function (k) { ui.zone = 'grid'; focusKey(k); }, svc: function () { return svc; }, handleKey: handleKey, KEY: KEY, ui: ui, store: function () { return store; }, order: function () { return order.slice(); }, shown: shownKeys };
 
   fit();
   applyTheme();
@@ -1139,6 +1591,7 @@ svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:ro
   tick();
   renderBar();
   updateShelf();
+  renderRecent();
   // Con caché: se ve al momento y se pone al día por detrás.
   if (loadCache()) { appsDone = true; modsDone = true; maybeReady(false); modsDone = false; }
   connectWS();

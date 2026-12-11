@@ -60,6 +60,12 @@ function staticChecks() {
   const key = async (k, times) => { for (let i = 0; i < (times || 1); i++) { await page.keyboard.press(k); await page.waitForTimeout(60); } };
   const title = () => page.textContent('#ftitle');
   const shown = () => page.evaluate(() => window.__calma.shown());
+  const longPress = async () => {
+    await page.keyboard.down('Enter');
+    for (let i = 0; i < 3; i++) { await page.waitForTimeout(120); await page.keyboard.down('Enter'); }
+    await page.waitForTimeout(500); await page.keyboard.up('Enter'); await page.waitForTimeout(150);
+  };
+  const menuText = () => page.$$eval('#menu .mi', els => els.map(e => e.textContent));
   const shot = async name => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(SHOTS, name) }); };
 
   console.log('Inicio:');
@@ -126,6 +132,9 @@ function staticChecks() {
 
   console.log('Barra superior y fondo:');
   await key('ArrowUp', 3);
+  check('arriba de la 1ª fila → Recientes (Spotify y Netflix)', (await page.evaluate(() => window.__calma.ui.zone)) === 'recent' &&
+    (await page.$$eval('#recent .rc', els => els.map(e => e.textContent).join(','))) === 'Netflix,Spotify');
+  await key('ArrowUp');
   check('arriba del todo → barra (Ordenar)', (await title()) === 'Ordenar');
   await shot('02-barra.png');
   await key('ArrowRight'); await key('Enter');
@@ -210,7 +219,7 @@ function staticChecks() {
   await key('ArrowDown', 2); await key('Enter');
   const diag = await page.textContent('#privacy');
   check('panel de Diagnóstico con el último intento', diag.indexOf('Diagnóstico') !== -1 && diag.indexOf('Netflix') !== -1 && diag.indexOf('sin respuesta') !== -1, diag.slice(0, 300));
-  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.2\.0 · 13 apps/.test(diag), diag.slice(0, 400));
+  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.3\.0 · 13 apps/.test(diag), diag.slice(0, 400));
   await shot('08-diagnostico.png');
   await key('Escape');
   await key('Escape');
@@ -241,7 +250,80 @@ function staticChecks() {
   await mock('/__reset', {});
   check('fondo guardado tras recargar', await page.$eval('.bg-grafito', el => el.className.indexOf('on') !== -1));
 
+  console.log('Mantener OK (menú contextual):');
+  const PRIME = 'app:3201910019365', DISNEY = 'app:3201901017640';
+  await page.evaluate(k => window.__calma.focus(k), PRIME);
+  await longPress();
+  check('mantener OK abre el menú de la app', await page.$eval('#menu', el => el.className === 'open'));
+  check('opciones: Abrir, Mover, Ocultar, Añadir a carpeta…, Cancelar', (await menuText()).join('|') === 'Abrir|Mover|Ocultar|Añadir a carpeta…|Cancelar', await menuText());
+  check('no ha abierto Prime Video', !(await mock('/__log')).some(e => e.sdb && e.sdb.indexOf('Amazon') !== -1));
+
+  console.log('Carpetas:');
+  await key('ArrowDown', 3); await key('Enter');
+  check('submenú de carpetas: Nueva carpeta', (await menuText()).join('|') === 'Nueva carpeta|Volver', await menuText());
+  await key('Enter');
+  let st = await page.evaluate(() => window.__calma.store());
+  let fids = Object.keys(st.folders);
+  check('carpeta «Series y pelis» creada con Prime Video', fids.length === 1 && st.folders[fids[0]].name === 'Series y pelis' && st.folders[fids[0]].keys.join() === PRIME, st.folders);
+  s = await shown();
+  check('la carpeta ocupa el sitio de Prime, que ya no está suelta', s.indexOf('folder:' + fids[0]) !== -1 && s.indexOf(PRIME) === -1, s);
+  await page.evaluate(k => window.__calma.focus(k), DISNEY);
+  await longPress(); await key('ArrowDown', 3); await key('Enter');
+  check('el submenú ofrece la carpeta existente', (await menuText()).join('|') === 'Series y pelis|Nueva carpeta|Volver', await menuText());
+  await key('Enter');
+  st = await page.evaluate(() => window.__calma.store());
+  check('Disney+ añadida a la carpeta', st.folders[fids[0]].keys.join() === PRIME + ',' + DISNEY);
+  await page.evaluate(k => window.__calma.focus(k), 'folder:' + fids[0]);
+  check('estante: carpeta con 2 apps', (await page.textContent('#fsub')).indexOf('Carpeta · 2 apps') === 0);
+  await shot('09-carpeta.png');
+  await key('Enter');
+  check('OK abre la carpeta', (await page.evaluate(() => window.__calma.ui.folder)) === fids[0] && (await shown()).join() === PRIME + ',' + DISNEY);
+  await shot('10-dentro-carpeta.png');
+  await key('Escape');
+  check('Atrás sale de la carpeta con el foco en ella', (await page.evaluate(() => window.__calma.ui.folder)) === null &&
+    (await page.evaluate(() => window.__calma.shown()[window.__calma.ui.gi])) === 'folder:' + fids[0]);
+  await longPress();
+  check('menú de carpeta', (await menuText()).join('|') === 'Abrir carpeta|Mover|Nombre: Series y pelis|Deshacer carpeta|Cancelar', await menuText());
+  await key('ArrowDown', 2); await key('Enter');
+  check('cambiar nombre sin teclado: siguiente nombre', (await page.evaluate(() => window.__calma.store())).folders[fids[0]].name === 'Música');
+  await key('Escape');
+  await longPress(); await key('ArrowDown', 3); await key('Enter');
+  s = await shown();
+  check('deshacer carpeta devuelve las apps a su sitio', Object.keys((await page.evaluate(() => window.__calma.store())).folders).length === 0 &&
+    s.indexOf(PRIME) !== -1 && s.indexOf(DISNEY) === s.indexOf(PRIME) + 1, s);
+
+  console.log('Centro de control:');
+  await key('1'); // rojo
+  check('rojo abre el centro de control', await page.$eval('#control', el => el.className.indexOf('open') !== -1));
+  check('Netflix aparece en «Abiertas ahora»', (await page.textContent('#control')).indexOf('Abiertas ahoraNetflix') !== -1);
+  await shot('11-control.png');
+  await mock('/__reset', {});
+  await key('Enter');
+  await page.waitForFunction(() => true, null, {}); await page.waitForTimeout(700);
+  let lg = await mock('/__log');
+  check('Apagar manda KEY_POWER por el canal del mando', lg.some(e => e.key === 'KEY_POWER'), lg);
+  await key('ArrowRight', 3); await key('Enter'); await page.waitForTimeout(700);
+  lg = await mock('/__log');
+  check('Subir volumen manda KEY_VOLUP y reutiliza el permiso', lg.some(e => e.key === 'KEY_VOLUP') && lg.filter(e => e.remote).pop().token === '4242', lg);
+  await key('ArrowDown');
+  await longPress();
+  await page.waitForFunction(() => document.querySelector('#control').textContent.indexOf('Nada abierto') !== -1, null, { timeout: 5000 }).catch(() => {});
+  lg = await mock('/__log');
+  check('mantener OK en una app abierta la cierra', lg.some(e => e.api === 'close' && e.id === '3201907018807') && (await page.textContent('#control')).indexOf('Nada abierto') !== -1);
+  await key('ArrowDown'); await key('Enter');
+  check('Liberar memoria sin apps abiertas', (await page.textContent('#toast')).indexOf('memoria ya está libre') !== -1);
+  await key('ArrowDown', 2); await key('ArrowRight'); await key('Enter');
+  const dg = await page.textContent('#privacy');
+  check('Diagnóstico desde el centro de control, con la última acción', dg.indexOf('Última acciónCerrar Netflix → ok') !== -1, dg.slice(0, 500));
+  await key('Escape');
+  check('Atrás vuelve al centro de control', (await page.evaluate(() => window.__calma.ui.zone)) === 'control');
+  await key('Escape');
+  check('Atrás cierra el centro de control', await page.$eval('#control', el => el.className.indexOf('open') === -1));
+
   console.log('YouTube sin anuncios (TizenTube):');
+  await page.reload();
+  await page.waitForSelector('#stage.ready', { timeout: 8000 });
+  await page.waitForTimeout(400);
   check('foco inicial en YouTube sin anuncios', (await title()) === 'YouTube');
   await key('Enter');
   await page.waitForURL(/youtube\.com/, { timeout: 4000 }).catch(() => {});

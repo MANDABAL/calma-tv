@@ -7,6 +7,8 @@
 //   GET /apps                 -> { ok, apps: [{ name, id }] }   (0 applist)
 //   GET /launch?id=<appId>    -> { ok, via, out }                (0 was_execute <id>, luego tizen)
 //   GET /config[?wake=1|0]    -> { ok, wake }                    abrir Calma al encender la tele
+//   GET /close?id=<tienda>&tid=<interno> -> { ok, via, out }     cerrar una app (y comprobarlo)
+//   GET /key?k=KEY_POWER      -> { ok, via, out }                tecla del mando (apagar, volumen…)
 //
 // "Al encender": este servicio sigue vivo con la tele en reposo (inicio rápido). Al despertar,
 // el reloj de pared da un salto (Date.now) mientras los temporizadores no avanzaron: entonces
@@ -17,8 +19,10 @@ var net = require('net');
 var http = require('http');
 var url = require('url');
 var fs = require('fs');
+var tls = require('tls');
+var crypto = require('crypto');
 
-var VERSION = '1.2.0';
+var VERSION = '1.3.0';
 var PORT = 8093;
 var SDB_HOST = '127.0.0.1';
 var SDB_PORT = 26101;
@@ -123,8 +127,8 @@ function launchApp(id, done) {
 }
 
 // ---------- Configuración persistente ----------
-var config = { wake: false };
-try { var saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); if (saved && typeof saved === 'object') config.wake = !!saved.wake; } catch (e) { /* primera vez */ }
+var config = { wake: false, token: '' };
+try { var saved = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')); if (saved && typeof saved === 'object') { config.wake = !!saved.wake; config.token = String(saved.token || ''); } } catch (e) { /* primera vez */ }
 function saveConfig() { try { fs.writeFileSync(CONFIG_FILE, JSON.stringify(config)); } catch (e) { /* sin disco: solo en memoria */ } }
 
 // ---------- Abrir Calma al encender la tele ----------
@@ -159,6 +163,124 @@ if (powerApi) {
   } catch (e) { powerApi = false; }
 }
 
+// ---------- API REST de la tele, desde aquí (Node no manda Origin) ----------
+function tvApi(method, id, done) {
+  var req = http.request({ host: '127.0.0.1', port: 8001, method: method, path: '/api/v2/applications/' + encodeURIComponent(id) }, function (res) {
+    var body = '';
+    res.on('data', function (c) { body += c; });
+    res.on('end', function () { done(null, res.statusCode, body); });
+  });
+  req.on('error', function (e) { done(e.code || e.message); });
+  req.setTimeout(4000, function () { req.abort(); });
+  req.end();
+}
+function isRunning(id, done) {
+  tvApi('GET', id, function (err, status, body) {
+    if (err || status !== 200) return done(null);
+    try { done(!!JSON.parse(body).running); } catch (e) { done(null); }
+  });
+}
+function waitClosed(id, ms, done) {
+  var t0 = Date.now();
+  (function poll() {
+    isRunning(id, function (r) {
+      if (r === false) return done(true);
+      if (Date.now() - t0 > ms) return done(false);
+      setTimeout(poll, 400);
+    });
+  })();
+}
+
+// Cerrar una app: API REST (DELETE) y, si sigue abierta, las órdenes de sdb conocidas.
+function closeApp(id, tid, done) {
+  var tried = [];
+  var steps = [
+    function (next) { tvApi('DELETE', id, function (err, status) { tried.push('API ' + (err || status)); next(); }); },
+    function (next) { if (!tid) return next(); sdbShell('0 was_kill ' + tid, 6000, function (err, t) { tried.push('was_kill: ' + (String(t || err || '').trim().slice(0, 60) || 'nada')); next(); }); },
+    function (next) { if (!tid) return next(); sdbShell('0 kill ' + tid.split('.')[0], 6000, function (err, t) { tried.push('kill: ' + (String(t || err || '').trim().slice(0, 60) || 'nada')); next(); }); }
+  ];
+  var i = 0;
+  (function nextStep() {
+    if (i >= steps.length) return done({ ok: false, via: '', out: tried.join(' · ') });
+    var via = ['api', 'was_kill', 'kill'][i];
+    steps[i++](function () {
+      waitClosed(id, 2500, function (closed) {
+        if (closed) return done({ ok: true, via: via, out: tried.join(' · ') });
+        nextStep();
+      });
+    });
+  })();
+}
+
+// ---------- Teclas del mando: canal samsung.remote.control (websocket mínimo, sin librerías) ----------
+function wsKey(port, secure, key, done) {
+  var finished = false, buf = bufAlloc(0), upgraded = false, sock;
+  var name = bufFrom('Calma').toString('base64');
+  var path = '/api/v2/channels/samsung.remote.control?name=' + encodeURIComponent(name) + (config.token ? '&token=' + encodeURIComponent(config.token) : '');
+  var timer = setTimeout(function () { finish('sin respuesta (¿pide permiso en pantalla?)'); }, 9000);
+  function finish(err) {
+    if (finished) return;
+    finished = true; clearTimeout(timer);
+    try { sock.end(); } catch (e) { /* nada */ }
+    done(err);
+  }
+  function frame(text) {
+    var payload = bufFrom(text), len = payload.length, head;
+    if (len < 126) { head = bufAlloc(2); head[1] = 0x80 | len; }
+    else { head = bufAlloc(4); head[1] = 0x80 | 126; head.writeUInt16BE(len, 2); }
+    head[0] = 0x81;
+    var mask = crypto.randomBytes(4);
+    for (var i = 0; i < len; i++) payload[i] = payload[i] ^ mask[i % 4];
+    return Buffer.concat([head, mask, payload]);
+  }
+  function onMessage(text) {
+    var d = null;
+    try { d = JSON.parse(text); } catch (e) { return; }
+    if (d.event === 'ms.channel.connect') {
+      if (d.data && d.data.token && d.data.token !== config.token) { config.token = String(d.data.token); saveConfig(); }
+      sock.write(frame(JSON.stringify({ method: 'ms.remote.control', params: { Cmd: 'Click', DataOfCmd: key, Option: 'false', TypeOfRemote: 'SendRemoteKey' } })));
+      setTimeout(function () { finish(null); }, 400);
+    } else if (d.event === 'ms.channel.unauthorized') finish('la tele no lo autorizó');
+    else if (d.event === 'ms.channel.timeOut') finish('no se aceptó a tiempo');
+  }
+  sock = secure ? tls.connect({ host: '127.0.0.1', port: port, rejectUnauthorized: false }) : net.connect(port, '127.0.0.1');
+  sock.on(secure ? 'secureConnect' : 'connect', function () {
+    sock.write('GET ' + path + ' HTTP/1.1\r\nHost: 127.0.0.1:' + port + '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+      'Sec-WebSocket-Key: ' + crypto.randomBytes(16).toString('base64') + '\r\nSec-WebSocket-Version: 13\r\n\r\n');
+  });
+  sock.on('error', function (e) { finish(e.code || e.message); });
+  sock.on('close', function () { finish('cerrado'); });
+  sock.on('data', function (chunk) {
+    buf = Buffer.concat([buf, chunk]);
+    if (!upgraded) {
+      var end = buf.toString('binary').indexOf('\r\n\r\n');
+      if (end === -1) return;
+      var head = buf.slice(0, end).toString('binary');
+      if (!/^HTTP\/1\.1 101/.test(head)) return finish(head.split('\r\n')[0] || 'sin websocket');
+      upgraded = true; buf = buf.slice(end + 4);
+    }
+    while (buf.length >= 2) {
+      var len = buf[1] & 0x7f, off = 2;
+      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (buf.length < 10) return; len = buf.readUInt32BE(6); off = 10; }
+      if (buf.length < off + len) return;
+      var op = buf[0] & 0x0f, data = buf.slice(off, off + len);
+      buf = buf.slice(off + len);
+      if (op === 1) onMessage(data.toString('utf8'));
+      else if (op === 8) return finish('cerrado por la tele');
+    }
+  });
+}
+function sendKey(key, done) {
+  wsKey(8001, false, key, function (err1) {
+    if (!err1) return done({ ok: true, via: 'ws 8001', out: '' });
+    wsKey(8002, true, key, function (err2) {
+      if (!err2) return done({ ok: true, via: 'wss 8002', out: '8001: ' + err1 });
+      done({ ok: false, via: '', out: '8001: ' + err1 + ' · 8002: ' + err2 });
+    });
+  });
+}
+
 function send(res, obj) {
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
   res.end(JSON.stringify(obj));
@@ -176,6 +298,16 @@ var server = http.createServer(function (req, res) {
     var id = String(q.query.id || '');
     if (!/^[A-Za-z0-9._-]+$/.test(id)) return send(res, { ok: false, out: 'id no válido' });
     return launchApp(id, function (r) { send(res, r); });
+  }
+  if (q.pathname === '/close') {
+    var cid = String(q.query.id || ''), ctid = String(q.query.tid || '');
+    if (!/^[A-Za-z0-9._-]+$/.test(cid) || (ctid && !/^[A-Za-z0-9._-]+$/.test(ctid))) return send(res, { ok: false, out: 'id no válido' });
+    return closeApp(cid, ctid, function (r) { send(res, r); });
+  }
+  if (q.pathname === '/key') {
+    var k = String(q.query.k || '');
+    if (['KEY_POWER', 'KEY_MUTE', 'KEY_VOLUP', 'KEY_VOLDOWN'].indexOf(k) === -1) return send(res, { ok: false, out: 'tecla no permitida' });
+    return sendKey(k, function (r) { send(res, r); });
   }
   res.writeHead(404, { 'Access-Control-Allow-Origin': '*' });
   res.end();

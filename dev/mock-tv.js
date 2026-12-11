@@ -97,9 +97,24 @@ function handleApi(req, res) {
     res.statusCode = app ? 200 : 404; return res.end(app ? 'true' : '');
   }
   if (!app) { res.statusCode = 404; return res.end('{"code":404}'); }
+  if (req.method === 'DELETE') { log.push({ api: 'close', id }); app.running = false; return res.end('true'); }
   res.setHeader('content-type', 'application/json; charset=utf-8');
   res.end(JSON.stringify({ id, name: app.name, running: app.running, version: '1.0', visible: false }));
 }
+// Canal del mando (samsung.remote.control) en el mismo puerto, como la tele real.
+const remote = new WebSocketServer({ noServer: true });
+api.on('upgrade', (req, socket, head) => {
+  if (!/^\/api\/v2\/channels\/samsung\.remote\.control/.test(req.url)) return socket.destroy();
+  remote.handleUpgrade(req, socket, head, ws => {
+    const token = new URL(req.url, 'http://x').searchParams.get('token') || '';
+    log.push({ remote: 'connect', token });
+    ws.send(JSON.stringify({ event: 'ms.channel.connect', data: { token: '4242', clients: [] } }));
+    ws.on('message', raw => {
+      let msg; try { msg = JSON.parse(raw); } catch (e) { return; }
+      if (msg.params) log.push({ key: msg.params.DataOfCmd });
+    });
+  });
+});
 api.listen(8001, '127.0.0.1');
 
 // ---- 26101: sdbd de la tele (protocolo ADB/SDB, lado dispositivo) ----

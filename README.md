@@ -8,6 +8,10 @@ como módulo de [TizenBrew](https://github.com/reisxd/TizenBrew).
 - **YouTube sin anuncios**: si tienes TizenTube en TizenBrew, el icono de YouTube lo abre
   directamente y el YouTube normal (con anuncios) queda oculto.
 - **Ordenar y ocultar apps** con el mando. El orden se guarda.
+- **Carpetas** como en Apple TV (mantén OK en una app → Añadir a carpeta…).
+- **Recientes** arriba a la derecha y, en cada app, cuándo la usaste por última vez.
+- **Centro de control**: apagar la tele, volumen, apps abiertas (mantén OK para cerrarlas)
+  y **liberar memoria** cerrando las apps que se quedan en segundo plano.
 - 4 **fondos** (Noche, Grafito, Aurora, Atardecer), reloj y fecha.
 - Punto verde en las apps abiertas en segundo plano.
 - Opción para que **TizenBrew abra Calma directamente**.
@@ -29,10 +33,11 @@ Necesitas TizenBrew funcionando en la tele.
 |---|---|
 | Flechas | moverse |
 | OK | abrir la app |
-| Arriba del todo | botones **Ordenar · Fondo · Ajustes** |
+| Mantener OK | menú de la app: abrir, cerrar, mover, ocultar, carpetas |
+| Arriba | **Recientes**, y más arriba **Ordenar · Fondo · Ajustes · Control** |
 | Ordenar → OK en una app | **Mover** (flechas + OK para soltar) u **Ocultar / Mostrar** |
-| Atrás | salir de Ordenar o cerrar paneles |
-| Colores (si tu mando los tiene) | amarillo = ordenar · verde = ajustes · azul = fondo |
+| Atrás | salir de una carpeta, de Ordenar o cerrar paneles |
+| Colores (si tu mando los tiene) | rojo = control · amarillo = ordenar · verde = ajustes · azul = fondo |
 
 ## Quitarlo / volver atrás
 
