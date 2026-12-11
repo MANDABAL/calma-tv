@@ -50,7 +50,11 @@ Necesitas TizenBrew funcionando en la tele.
 ## Cómo funciona
 
 - Las apps se detectan con la API local de la tele (`127.0.0.1:8001/api/v2/applications/<id>`)
-  y se abren con `tizen.application.launch` (con la API local como plan B).
+  y se abren con el **servicio de Calma** (`service/service.js`), que TizenBrew arranca al abrir Calma:
+  escucha en `127.0.0.1:8093` y abre las apps por el puente sdb interno de la tele (`0 was_execute`),
+  porque la página de un módulo no tiene la API de Tizen y la API REST rechaza (401) las órdenes
+  que salen de la propia tele. Planes B y C: la API REST y `tizen.application.launch`.
+- **Ajustes → Diagnóstico** muestra qué vía funciona y por qué falló el último intento.
 - Los módulos de TizenBrew (como TizenTube) se abren con el websocket del servicio de TizenBrew
   (`ws://127.0.0.1:8081`), igual que hace el propio menú de TizenBrew.
 

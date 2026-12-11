@@ -46,7 +46,7 @@ function staticChecks() {
   await ctx.addInitScript(() => {
     window.__launched = [];
     window.tizen = {
-      application: { launch: (id, ok, err) => { window.__launched.push(id); if (/^\d+$/.test(id)) return; if (ok) ok(); } },
+      application: { launch: (id, ok, err) => { window.__launched.push(id); if (/^\d+$/.test(id)) return; if (id === 'RN1MCdNq8t.Netflix') return err && err({ name: 'NotFoundError' }); if (ok) ok(); } },
       tvinputdevice: { registerKey() {} }
     };
   });
@@ -77,18 +77,33 @@ function staticChecks() {
   check('reloj pintado', /^\d\d:\d\d$/.test(await page.textContent('#time')));
   await shot('01-inicio.png');
 
+  console.log('Servicio de Calma:');
+  await page.waitForFunction(() => window.__calma.svc().apps, null, { timeout: 6000 }).catch(() => {});
+  const svcState = await page.evaluate(() => window.__calma.svc());
+  check('el servicio responde y lista las apps de la tele', svcState.ok && svcState.apps && svcState.apps.length === 13, svcState);
+
   console.log('Navegar y abrir app nativa:');
   await key('ArrowRight');
   check('foco en Netflix', (await title()) === 'Netflix');
   await key('Enter');
   check('aviso "Abriendo Netflix…"', (await page.textContent('#toast')).indexOf('Abriendo Netflix') !== -1);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(400);
   let launchLog = await mock('/__log');
-  check('abre Netflix por la API de la tele (plan A)', launchLog.some(e => e.api === 'launch' && e.id === '3201907018807'));
-  check('no hace falta tizen.application.launch si la API funciona', (await page.evaluate(() => window.__launched)).length === 0);
+  check('abre Netflix por el servicio con su id interno real', launchLog.some(e => e.sdb === '0 was_execute RN1MCdNq8t.Netflix'), launchLog.filter(e => e.sdb));
+  check('sin pasar por la API REST (que en la tele da 401)', !launchLog.some(e => e.api === 'launch'));
+  check('ni por tizen', (await page.evaluate(() => window.__launched)).length === 0);
+  check('sin aviso de error', (await page.textContent('#toast')).indexOf('No se pudo') === -1);
+
+  console.log('Sin servicio: API REST de la tele:');
+  await mock('/__reset', { sdbDown: true });
+  await key('Enter');
+  await page.waitForTimeout(600);
+  launchLog = await mock('/__log');
+  check('si el servicio no puede, abre por la API REST', launchLog.some(e => e.api === 'launch' && e.id === '3201907018807'));
+  check('y sin aviso de error', (await page.textContent('#toast')).indexOf('No se pudo') === -1);
 
   console.log('Plan B cuando la API falla:');
-  await mock('/__reset', { postFail: ['3201606009684', '3201907018807'] });
+  await mock('/__reset', { postFail: ['3201606009684', '3201907018807'], sdbDown: true });
   await page.evaluate(() => { window.__launched = []; });
   await key('ArrowRight', 3); await key('ArrowDown'); // fila 2, col 4 = Spotify
   check('foco en Spotify', (await title()) === 'Spotify');
@@ -102,7 +117,7 @@ function staticChecks() {
   await key('Enter');
   await page.waitForFunction(() => document.querySelector('#toast').textContent.indexOf('No se pudo') !== -1, null, { timeout: 6000 }).catch(() => {});
   const errToast = await page.textContent('#toast');
-  check('si tizen no responde, no se queda colgada: avisa con el motivo', errToast.indexOf('No se pudo abrir Netflix') !== -1 && errToast.indexOf('sin respuesta') !== -1, errToast);
+  check('si nada funciona, no se queda colgada: avisa con el motivo', errToast.indexOf('No se pudo abrir Netflix') !== -1 && errToast.indexOf('NotFoundError') !== -1 && errToast.indexOf('sin respuesta') !== -1, errToast);
   await mock('/__reset', {});
   await key('ArrowDown');
   check('abajo → Stremio', (await title()) === 'Stremio');
@@ -169,6 +184,7 @@ function staticChecks() {
   await key('ArrowDown', 2); await key('Enter');
   const diag = await page.textContent('#privacy');
   check('panel de Diagnóstico con el último intento', diag.indexOf('Diagnóstico') !== -1 && diag.indexOf('Netflix') !== -1 && diag.indexOf('sin respuesta') !== -1, diag.slice(0, 300));
+  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.1\.0 · 13 apps/.test(diag), diag.slice(0, 400));
   await shot('08-diagnostico.png');
   await key('Escape');
   await key('Escape');
@@ -198,7 +214,7 @@ function staticChecks() {
   check('navega a YouTube TV', page.url().indexOf('youtube.com/tv') !== -1, page.url());
 
   console.log('Sin API de la tele (plan B):');
-  await mock('/__reset', { apiDown: true });
+  await mock('/__reset', { apiDown: true, sdbDown: true });
   const ctx2 = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const p2 = await ctx2.newPage();
   p2.on('pageerror', e => errors.push(e.message));

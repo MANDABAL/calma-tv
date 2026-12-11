@@ -4,6 +4,7 @@
 // Uso: node mock-tv.js   (Ctrl+C para parar)
 'use strict';
 const http = require('http');
+const net = require('net');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
@@ -11,7 +12,7 @@ const { WebSocketServer } = require('ws');
 const ROOT = path.resolve(__dirname, '..');
 const OWN = 'gh/MANDABAL/calma-tv';
 const log = [];
-const config = { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [] };
+const config = { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [], sdbDown: false };
 
 // Apps "instaladas" (copiadas de lo que respondió la tele real el 2026-12-11).
 const INSTALLED = {
@@ -37,7 +38,7 @@ const MODULES = [
     description: 'TizenTube is an ad-free and sponsor-free solution.', serviceFile: 'dist/service.js', mainFile: 'dist/userScript.js' },
   { fullName: OWN, appName: 'Calma', version: '1.0.0', name: 'MANDABAL/calma-tv',
     appPath: 'http://127.0.0.1:8081/module/' + encodeURIComponent(OWN) + '/app/index.html',
-    keys: [], moduleType: 'gh', packageType: 'app', description: 'Inicio limpio' },
+    keys: [], moduleType: 'gh', packageType: 'app', description: 'Inicio limpio', serviceFile: 'service/service.js' },
   { fullName: 'npm/no-existe', appName: 'Unknown Module', name: 'no-existe', appPath: '', keys: [], moduleType: 'npm', packageType: 'app' }
 ];
 
@@ -54,7 +55,7 @@ const tb = http.createServer((req, res) => {
     req.on('data', c => (body += c));
     return req.on('end', () => {
       log.length = 0;
-      Object.assign(config, { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [] }, body ? JSON.parse(body) : {});
+      Object.assign(config, { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [], sdbDown: false }, body ? JSON.parse(body) : {});
       res.end('ok');
     });
   }
@@ -99,5 +100,66 @@ function handleApi(req, res) {
   res.end(JSON.stringify({ id, name: app.name, running: app.running, version: '1.0', visible: false }));
 }
 api.listen(8001, '127.0.0.1');
+
+// ---- 26101: sdbd de la tele (protocolo ADB/SDB, lado dispositivo) ----
+// Ids internos inventados pero con el formato real (paquete.App).
+const APPLIST = [
+  ['Netflix', 'RN1MCdNq8t.Netflix'], ['Prime Video', 'evKhCgZelL.AmazonIgnitionLauncher2'],
+  ['Disney+', 'MCmYXNxgcu.DisneyPlus'], ['HBO Max', 'cj37Ni3qXM.HBONow'], ['Apple TV', 'AQKO41xyKP.AppleTV'],
+  ['StremioService', 'IkWsFHtOY9.StremioService'], ['Stremio', 'IkWsFHtOY9.Stremio'], ['Plex', 'kIciSQlYEM.plex'],
+  ['Pluto TV', 'SAH8pdL0tF.PlutoTV'], ['Spotify - Música y podcasts', 'rJeHak5zRg.Spotify'],
+  ['Xbox', 'GHI3a0zMSx.XboxGamePass'], ['YouTube', '9Ur5IzDKqV.TizenYouTube'],
+  ['TizenBrewNextGeneration', 'xvvl3S1bvH.TizenBrewStandalone']
+];
+const CMDS = {};
+'SYNC OPEN CNXN AUTH OKAY CLSE WRTE'.split(' ').forEach(c => { CMDS[c] = Buffer.from(c).readUInt32LE(0); });
+function pkt(cmd, a0, a1, data) {
+  const payload = data ? Buffer.from(data) : Buffer.alloc(0);
+  const h = Buffer.alloc(24);
+  let sum = 0; for (const b of payload) sum = (sum + b) >>> 0;
+  h.writeUInt32LE(cmd, 0); h.writeUInt32LE(a0, 4); h.writeUInt32LE(a1, 8);
+  h.writeUInt32LE(payload.length, 12); h.writeUInt32LE(sum, 16); h.writeUInt32LE((cmd ^ 0xFFFFFFFF) >>> 0, 20);
+  return Buffer.concat([h, payload]);
+}
+function shellOutput(cmd) {
+  if (cmd === '0 applist') {
+    return "\tApplication List for user 5001\n\tUser's Application \n\t Name \t AppID \n\t=================================================\n" +
+      APPLIST.map(a => "\t'" + a[0] + "'\t '" + a[1] + "'\n").join('');
+  }
+  const m = cmd.match(/^0 was_execute (\S+)$/);
+  if (m) {
+    const known = APPLIST.some(a => a[1] === m[1]);
+    const pkg = m[1].split('.')[0];
+    return known ? 'app_id[' + pkg + '] launch start\napp_id[' + pkg + '] launched\nspend time for wascmd is [900]ms\n'
+                 : 'app_id[' + m[1] + '] launch failed : not installed\nspend time for wascmd is [40]ms\n';
+  }
+  return 'unknown command\n';
+}
+net.createServer(sock => {
+  if (config.sdbDown) return sock.destroy();
+  let pending = Buffer.alloc(0);
+  sock.on('error', () => {});
+  sock.on('data', chunk => {
+    pending = Buffer.concat([pending, chunk]);
+    while (pending.length >= 24) {
+      const cmd = pending.readUInt32LE(0), a0 = pending.readUInt32LE(4), len = pending.readUInt32LE(12);
+      if (pending.length < 24 + len) break;
+      const data = pending.slice(24, 24 + len).toString('utf8').replace(/\0$/, '');
+      pending = pending.slice(24 + len);
+      if (cmd === CMDS.CNXN) sock.write(pkt(CMDS.CNXN, 0x01000000, 4096, 'device::\0'));
+      else if (cmd === CMDS.OPEN) {
+        const shell = data.replace(/^shell:/, '');
+        log.push({ sdb: shell });
+        const remote = 77;
+        sock.write(pkt(CMDS.OKAY, remote, a0));
+        sock.write(pkt(CMDS.WRTE, remote, a0, shellOutput(shell)));
+        setTimeout(() => { if (!sock.destroyed) sock.write(pkt(CMDS.CLSE, remote, a0)); }, 30);
+      }
+    }
+  });
+}).listen(26101, '127.0.0.1');
+
+// ---- El servicio de Calma, tal cual se ejecuta en la tele (sin tizen) ----
+require('../service/service.js');
 
 console.log('Tele simulada lista: http://127.0.0.1:8081/module/' + encodeURIComponent(OWN) + '/app/index.html');
