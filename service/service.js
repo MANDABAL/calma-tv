@@ -22,13 +22,27 @@ var fs = require('fs');
 var tls = require('tls');
 var crypto = require('crypto');
 
-var VERSION = '1.3.0';
+var VERSION = '1.3.1';
 var PORT = 8093;
 var SDB_HOST = '127.0.0.1';
 var SDB_PORT = 26101;
 var TIZENBREW_APP = 'xvvl3S1bvH.TizenBrewStandalone';
 var CONFIG_FILE = (typeof process !== 'undefined' && process.env && process.env.CALMA_CONFIG) || '/home/owner/share/calmaConfig.json';
 var WAKE_GAP_MS = 45000;      // reposo mínimo para considerarlo "encender"
+var WAKE_DELAY_MS = Number((typeof process !== 'undefined' && process.env && process.env.CALMA_WAKE_DELAY) || 6000);
+
+// TizenBrew no protege su proceso: un error sin capturar aquí lo tumbaría entero.
+// Todo lo asíncrono de este servicio pasa por guard(); los errores se ven en Diagnóstico.
+var errors = [];
+function guard(fn) {
+  return function () {
+    try { return fn.apply(this, arguments); }
+    catch (e) {
+      errors.unshift({ at: Date.now(), msg: String((e && (e.stack || e.message)) || e).split('\n').slice(0, 2).join(' | ').slice(0, 200) });
+      errors.length = Math.min(errors.length, 5);
+    }
+  };
+}
 var TICK_MS = 3000;
 
 function bufFrom(str) {
@@ -63,20 +77,20 @@ function packet(cmd, arg0, arg1, data) {
 function sdbShell(cmd, timeoutMs, done) {
   var localId = 1, remoteId = 0, out = [], finished = false, pending = bufAlloc(0);
   var sock = net.connect(SDB_PORT, SDB_HOST);
-  var timer = setTimeout(function () { finish(out.length ? null : 'timeout'); }, timeoutMs || 8000);
+  var timer = setTimeout(guard(function () { finish(out.length ? null : 'timeout'); }), timeoutMs || 8000);
 
   function finish(err) {
     if (finished) return;
     finished = true;
     clearTimeout(timer);
     try { sock.end(); } catch (e) { /* nada */ }
-    done(err, Buffer.concat(out).toString('utf8'));
+    guard(done)(err, Buffer.concat(out).toString('utf8'));
   }
 
-  sock.on('connect', function () { sock.write(packet(CMD.CNXN, 0x01000000, 4096, 'host::')); });
-  sock.on('error', function (e) { finish('sdb: ' + (e.code || e.message)); });
-  sock.on('close', function () { finish(null); });
-  sock.on('data', function (chunk) {
+  sock.on('connect', guard(function () { sock.write(packet(CMD.CNXN, 0x01000000, 4096, 'host::')); }));
+  sock.on('error', guard(function (e) { finish('sdb: ' + (e.code || e.message)); }));
+  sock.on('close', guard(function () { finish(null); }));
+  sock.on('data', guard(function (chunk) {
     pending = Buffer.concat([pending, chunk]);
     while (pending.length >= 24) {
       var cmdId = pending.readUInt32LE(0);
@@ -91,12 +105,12 @@ function sdbShell(cmd, timeoutMs, done) {
       else if (cmdId === CMD.CLSE) { finish(null); return; }
       else if (cmdId === CMD.AUTH) { finish('sdb pide autorización (¿Host PC IP distinta de 127.0.0.1?)'); return; }
     }
-  });
+  }));
 }
 
 var appsCache = null, appsAt = 0;
 function listApps(done) {
-  if (appsCache && Date.now() - appsAt < 60000) return done(null, appsCache);
+  if (appsCache && Date.now() - appsAt < 3600000) return done(null, appsCache);
   sdbShell('0 applist', 10000, function (err, text) {
     if (err && !text) return done(err);
     var apps = [], re = /'([^']*)'\s+'([^']+)'/g, m;
@@ -112,7 +126,7 @@ function launchApp(id, done) {
     var sdbOut = (text || '').trim() || err || 'sin respuesta';
     if (typeof tizen !== 'undefined' && tizen.application && tizen.application.launch) {
       var answered = false;
-      var t = setTimeout(function () { if (!answered) { answered = true; done({ ok: false, via: 'tizen', out: 'sdb: ' + sdbOut + ' · tizen: sin respuesta' }); } }, 4000);
+      var t = setTimeout(guard(function () { if (!answered) { answered = true; done({ ok: false, via: 'tizen', out: 'sdb: ' + sdbOut + ' · tizen: sin respuesta' }); } }), 4000);
       try {
         tizen.application.launch(id,
           function () { if (answered) return; answered = true; clearTimeout(t); done({ ok: true, via: 'tizen', out: 'sdb: ' + sdbOut }); },
@@ -143,35 +157,69 @@ function onWake(how) {
   var entry = { at: now, how: how, result: config.wake ? 'abriendo' : 'desactivado' };
   wakes.unshift(entry); wakes.length = Math.min(wakes.length, 5);
   if (!config.wake) return;
-  setTimeout(function () {   // dejar que la tele termine de encenderse
-    launchApp(TIZENBREW_APP, function (r) { entry.result = r.ok ? 'abierto (' + r.via + ')' : 'falló: ' + r.out; });
-  }, 2500);
+  entry.result = 'comprobando';
+  // Esperar a que la tele termine de encenderse (y a que "abrir la última app" haga lo suyo).
+  // Si TizenBrew u otra app ya está en pantalla, no tocar nada: relanzar TizenBrew mientras
+  // se reinicia en modo depuración lo deja colgado.
+  setTimeout(guard(function () {
+    foregroundApp(function (err, name) {
+      if (err) { entry.result = 'no lo abro: ' + err; return; }
+      if (name) { entry.result = 'no lo abro: en pantalla ' + name; return; }
+      launchApp(TIZENBREW_APP, function (r) { entry.result = r.ok ? 'abierto (' + r.via + ')' : 'falló: ' + r.out; });
+    });
+  }), WAKE_DELAY_MS);
+}
+
+// ¿Qué app está en pantalla? (TizenBrew o alguna de las instaladas). err si no se puede saber.
+function foregroundApp(done) {
+  tvApi('GET', TIZENBREW_APP, function (err, status, body) {
+    var tb = null;
+    try { tb = JSON.parse(body); } catch (e) { tb = null; }
+    if (err || status !== 200 || !tb) return done('no puedo consultar la tele (' + (err || status) + ')');
+    if (tb.visible) return done(null, 'TizenBrew');
+    listApps(function (e2, apps) {
+      var ids = (apps || []).map(function (a) { return a; }).filter(function (a) {
+        return a.id !== TIZENBREW_APP && !/service|widget|agent|provider/i.test(a.id);
+      });
+      var pending = ids.length, found = null;
+      if (!pending) return done(null, null);
+      ids.forEach(function (a) {
+        tvApi('GET', a.id, function (e3, st, b) {
+          try { if (!e3 && st === 200 && JSON.parse(b).visible && !found) found = a.name; } catch (e) { /* nada */ }
+          if (--pending === 0) done(null, found);
+        });
+      });
+    });
+  });
 }
 
 var lastTick = Date.now();
-setInterval(function () {
+setInterval(guard(function () {
   var now = Date.now();
   if (now - lastTick > WAKE_GAP_MS) onWake('reloj');
   lastTick = now;
-}, TICK_MS);
+}), TICK_MS);
 
 if (powerApi) {
   try {
-    tizen.power.setScreenStateChangeListener(function (prev, cur) {
+    tizen.power.setScreenStateChangeListener(guard(function (prev, cur) {
       if (cur === 'SCREEN_NORMAL' && prev === 'SCREEN_OFF') onWake('pantalla');
-    });
+    }));
   } catch (e) { powerApi = false; }
 }
 
 // ---------- API REST de la tele, desde aquí (Node no manda Origin) ----------
 function tvApi(method, id, done) {
-  var req = http.request({ host: '127.0.0.1', port: 8001, method: method, path: '/api/v2/applications/' + encodeURIComponent(id) }, function (res) {
+  var called = false;
+  var once = guard(function (a, b, c) { if (called) return; called = true; done(a, b, c); });
+  var req = http.request({ host: '127.0.0.1', port: 8001, method: method, path: '/api/v2/applications/' + encodeURIComponent(id) }, guard(function (res) {
     var body = '';
-    res.on('data', function (c) { body += c; });
-    res.on('end', function () { done(null, res.statusCode, body); });
-  });
-  req.on('error', function (e) { done(e.code || e.message); });
-  req.setTimeout(4000, function () { req.abort(); });
+    res.on('data', guard(function (c) { body += c; }));
+    res.on('end', function () { once(null, res.statusCode, body); });
+    res.on('aborted', function () { once('cortado'); });
+  }));
+  req.on('error', function (e) { once(e.code || e.message); });
+  req.setTimeout(4000, function () { once('timeout'); try { req.abort(); } catch (e) { /* nada */ } });
   req.end();
 }
 function isRunning(id, done) {
@@ -186,7 +234,7 @@ function waitClosed(id, ms, done) {
     isRunning(id, function (r) {
       if (r === false) return done(true);
       if (Date.now() - t0 > ms) return done(false);
-      setTimeout(poll, 400);
+      setTimeout(guard(poll), 400);
     });
   })();
 }
@@ -217,12 +265,12 @@ function wsKey(port, secure, key, done) {
   var finished = false, buf = bufAlloc(0), upgraded = false, sock;
   var name = bufFrom('Calma').toString('base64');
   var path = '/api/v2/channels/samsung.remote.control?name=' + encodeURIComponent(name) + (config.token ? '&token=' + encodeURIComponent(config.token) : '');
-  var timer = setTimeout(function () { finish('sin respuesta (¿pide permiso en pantalla?)'); }, 9000);
+  var timer = setTimeout(guard(function () { finish('sin respuesta (¿pide permiso en pantalla?)'); }), 9000);
   function finish(err) {
     if (finished) return;
     finished = true; clearTimeout(timer);
     try { sock.end(); } catch (e) { /* nada */ }
-    done(err);
+    guard(done)(err);
   }
   function frame(text) {
     var payload = bufFrom(text), len = payload.length, head;
@@ -239,18 +287,18 @@ function wsKey(port, secure, key, done) {
     if (d.event === 'ms.channel.connect') {
       if (d.data && d.data.token && d.data.token !== config.token) { config.token = String(d.data.token); saveConfig(); }
       sock.write(frame(JSON.stringify({ method: 'ms.remote.control', params: { Cmd: 'Click', DataOfCmd: key, Option: 'false', TypeOfRemote: 'SendRemoteKey' } })));
-      setTimeout(function () { finish(null); }, 400);
+      setTimeout(guard(function () { finish(null); }), 400);
     } else if (d.event === 'ms.channel.unauthorized') finish('la tele no lo autorizó');
     else if (d.event === 'ms.channel.timeOut') finish('no se aceptó a tiempo');
   }
   sock = secure ? tls.connect({ host: '127.0.0.1', port: port, rejectUnauthorized: false }) : net.connect(port, '127.0.0.1');
-  sock.on(secure ? 'secureConnect' : 'connect', function () {
+  sock.on(secure ? 'secureConnect' : 'connect', guard(function () {
     sock.write('GET ' + path + ' HTTP/1.1\r\nHost: 127.0.0.1:' + port + '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
       'Sec-WebSocket-Key: ' + crypto.randomBytes(16).toString('base64') + '\r\nSec-WebSocket-Version: 13\r\n\r\n');
-  });
-  sock.on('error', function (e) { finish(e.code || e.message); });
-  sock.on('close', function () { finish('cerrado'); });
-  sock.on('data', function (chunk) {
+  }));
+  sock.on('error', guard(function (e) { finish(e.code || e.message); }));
+  sock.on('close', guard(function () { finish('cerrado'); }));
+  sock.on('data', guard(function (chunk) {
     buf = Buffer.concat([buf, chunk]);
     if (!upgraded) {
       var end = buf.toString('binary').indexOf('\r\n\r\n');
@@ -269,7 +317,7 @@ function wsKey(port, secure, key, done) {
       if (op === 1) onMessage(data.toString('utf8'));
       else if (op === 8) return finish('cerrado por la tele');
     }
-  });
+  }));
 }
 function sendKey(key, done) {
   wsKey(8001, false, key, function (err1) {
@@ -282,13 +330,14 @@ function sendKey(key, done) {
 }
 
 function send(res, obj) {
+  if (res.headersSent || res.finished) return;
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
   res.end(JSON.stringify(obj));
 }
 
-var server = http.createServer(function (req, res) {
+var server = http.createServer(guard(function (req, res) {
   var q = url.parse(req.url, true);
-  if (q.pathname === '/ping') return send(res, { ok: true, version: VERSION, tizen: typeof tizen !== 'undefined', wake: config.wake, signals: powerApi ? ['reloj', 'pantalla'] : ['reloj'], wakes: wakes });
+  if (q.pathname === '/ping') return send(res, { ok: true, version: VERSION, tizen: typeof tizen !== 'undefined', wake: config.wake, signals: powerApi ? ['reloj', 'pantalla'] : ['reloj'], wakes: wakes, errors: errors });
   if (q.pathname === '/config') {
     if (q.query.wake === '1' || q.query.wake === '0') { config.wake = q.query.wake === '1'; saveConfig(); }
     return send(res, { ok: true, wake: config.wake });
@@ -311,11 +360,11 @@ var server = http.createServer(function (req, res) {
   }
   res.writeHead(404, { 'Access-Control-Allow-Origin': '*' });
   res.end();
-});
-server.on('error', function (e) {
+}));
+server.on('error', guard(function (e) {
   // Si ya hay un servicio de Calma escuchando (TizenBrew lo relanzó), no pasa nada.
   if (typeof console !== 'undefined') console.log('Calma service: ' + (e.code || e.message));
-});
+}));
 server.listen(PORT, '127.0.0.1');
 
 // Para las pruebas en el portátil (en la tele nadie lo usa).

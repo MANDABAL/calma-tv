@@ -12,12 +12,13 @@ const { WebSocketServer } = require('ws');
 const ROOT = path.resolve(__dirname, '..');
 const OWN = 'gh/MANDABAL/calma-tv';
 const log = [];
-const config = { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [], sdbDown: false };
+const config = { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [], sdbDown: false, visible: [] };
 
 // Apps "instaladas" (copiadas de lo que respondió la tele real el 2026-12-11).
 const INSTALLED = {
   '111299001912': { name: 'YouTube', running: false },
   '3201907018807': { name: 'Netflix', running: true },
+  'xvvl3S1bvH.TizenBrewStandalone': { name: 'TizenBrewNextGeneration', running: true },
   '3201910019365': { name: 'Prime Video', running: false },
   '3201901017640': { name: 'Disney+', running: false },
   '3201601007230': { name: 'HBO Max', running: false },
@@ -56,7 +57,7 @@ const tb = http.createServer((req, res) => {
     req.on('data', c => (body += c));
     return req.on('end', () => {
       log.length = 0;
-      Object.assign(config, { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [], sdbDown: false }, body ? JSON.parse(body) : {});
+      Object.assign(config, { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [], sdbDown: false, visible: [] }, body ? JSON.parse(body) : {});
       res.end('ok');
     });
   }
@@ -90,7 +91,9 @@ function handleApi(req, res) {
   const m = req.url.match(/^\/api\/v2\/applications\/([^/?]+)/);
   if (!m) { res.setHeader('content-type', 'application/json'); return res.end('{"device":{"developerIP":"127.0.0.1","developerMode":"1"}}'); }
   const id = decodeURIComponent(m[1]);
-  const app = INSTALLED[id];
+  // La API real acepta también el id interno de Tizen.
+  const ALIAS = { 'RN1MCdNq8t.Netflix': '3201907018807', 'rJeHak5zRg.Spotify': '3201606009684' };
+  const app = INSTALLED[id] || INSTALLED[ALIAS[id]];
   if (req.method === 'POST') {
     log.push({ api: 'launch', id });
     if (config.postFail.indexOf(id) !== -1) { res.statusCode = 500; return res.end('{"code":500}'); }
@@ -99,7 +102,7 @@ function handleApi(req, res) {
   if (!app) { res.statusCode = 404; return res.end('{"code":404}'); }
   if (req.method === 'DELETE') { log.push({ api: 'close', id }); app.running = false; return res.end('true'); }
   res.setHeader('content-type', 'application/json; charset=utf-8');
-  res.end(JSON.stringify({ id, name: app.name, running: app.running, version: '1.0', visible: false }));
+  res.end(JSON.stringify({ id, name: app.name, running: app.running, version: '1.0', visible: config.visible.indexOf(id) !== -1 }));
 }
 // Canal del mando (samsung.remote.control) en el mismo puerto, como la tele real.
 const remote = new WebSocketServer({ noServer: true });
@@ -176,6 +179,7 @@ net.createServer(sock => {
 }).listen(26101, '127.0.0.1');
 
 // ---- El servicio de Calma, tal cual se ejecuta en la tele (sin tizen) ----
+process.env.CALMA_WAKE_DELAY = '300';
 process.env.CALMA_CONFIG = require('path').join(require('os').tmpdir(), 'calma-mock-config-' + process.pid + '.json');
 const calmaService = require('../service/service.js');
 

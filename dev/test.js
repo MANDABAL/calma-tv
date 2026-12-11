@@ -187,6 +187,21 @@ function staticChecks() {
   await page.waitForTimeout(3200);
   log = await mock('/__log');
   check('al despertar la tele, abre TizenBrew', log.some(e => e.sdb === '0 was_execute xvvl3S1bvH.TizenBrewStandalone'), log.filter(e => e.sdb));
+  for (const [what, vis] of [['TizenBrew', 'xvvl3S1bvH.TizenBrewStandalone'], ['Netflix', 'RN1MCdNq8t.Netflix']]) {
+    await mock('/__reset', { visible: [vis] });
+    await mock('/__wake', {});
+    await page.waitForTimeout(1500);
+    log = await mock('/__log');
+    const res = (await (await fetch('http://127.0.0.1:8093/ping')).json()).wakes[0].result;
+    check('si ' + what + ' ya está en pantalla, no relanza nada (' + res + ')',
+      !log.some(e => e.sdb && e.sdb.indexOf('was_execute') !== -1) && res.indexOf('en pantalla') !== -1, res);
+  }
+  await mock('/__reset', { apiDown: true });
+  await mock('/__wake', {});
+  await page.waitForTimeout(1500);
+  log = await mock('/__log');
+  check('si no puede comprobar la tele, tampoco relanza', !log.some(e => e.sdb && e.sdb.indexOf('was_execute') !== -1));
+  await mock('/__reset', {});
   await key('Enter');
   await page.waitForFunction(() => document.querySelector('#settings .row.focus').textContent.indexOf('No') !== -1, null, { timeout: 3000 }).catch(() => {});
   check('y se puede desactivar', (await (await fetch('http://127.0.0.1:8093/config')).json()).wake === false);
@@ -218,8 +233,9 @@ function staticChecks() {
   check('Atrás vuelve a ajustes', await page.$eval('#privacy', el => el.className.indexOf('open') === -1));
   await key('ArrowDown', 2); await key('Enter');
   const diag = await page.textContent('#privacy');
+  check('Diagnóstico: el servicio no ha tenido errores', /Errores del servicio\s*ninguno/.test(diag), diag.slice(0, 600));
   check('panel de Diagnóstico con el último intento', diag.indexOf('Diagnóstico') !== -1 && diag.indexOf('Netflix') !== -1 && diag.indexOf('sin respuesta') !== -1, diag.slice(0, 300));
-  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.3\.0 · 13 apps/.test(diag), diag.slice(0, 400));
+  check('Diagnóstico muestra el servicio activo', /Servicio de Calma\s*activo 1\.3\.1 · 13 apps/.test(diag), diag.slice(0, 400));
   await shot('08-diagnostico.png');
   await key('Escape');
   await key('Escape');
