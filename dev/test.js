@@ -46,7 +46,7 @@ function staticChecks() {
   await ctx.addInitScript(() => {
     window.__launched = [];
     window.tizen = {
-      application: { launch: (id, ok) => { window.__launched.push(id); if (ok) ok(); } },
+      application: { launch: (id, ok, err) => { window.__launched.push(id); if (/^\d+$/.test(id)) return; if (ok) ok(); } },
       tvinputdevice: { registerKey() {} }
     };
   });
@@ -55,7 +55,7 @@ function staticChecks() {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // Los 404 son esperados: así responde la API de la tele para apps NO instaladas.
-  page.on('console', m => { if (m.type() === 'error' && m.text().indexOf('status of 404') === -1) errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/status of (404|500)/.test(m.text())) errors.push(m.text()); });
 
   const key = async (k, times) => { for (let i = 0; i < (times || 1); i++) { await page.keyboard.press(k); await page.waitForTimeout(60); } };
   const title = () => page.textContent('#ftitle');
@@ -81,8 +81,29 @@ function staticChecks() {
   await key('ArrowRight');
   check('foco en Netflix', (await title()) === 'Netflix');
   await key('Enter');
-  check('lanza Netflix con tizen.application.launch', (await page.evaluate(() => window.__launched)).indexOf('3201907018807') !== -1);
   check('aviso "Abriendo Netflix…"', (await page.textContent('#toast')).indexOf('Abriendo Netflix') !== -1);
+  await page.waitForTimeout(300);
+  let launchLog = await mock('/__log');
+  check('abre Netflix por la API de la tele (plan A)', launchLog.some(e => e.api === 'launch' && e.id === '3201907018807'));
+  check('no hace falta tizen.application.launch si la API funciona', (await page.evaluate(() => window.__launched)).length === 0);
+
+  console.log('Plan B cuando la API falla:');
+  await mock('/__reset', { postFail: ['3201606009684', '3201907018807'] });
+  await page.evaluate(() => { window.__launched = []; });
+  await key('ArrowRight', 3); await key('ArrowDown'); // fila 2, col 4 = Spotify
+  check('foco en Spotify', (await title()) === 'Spotify');
+  await key('Enter');
+  await page.waitForFunction(() => window.__launched.length > 0, null, { timeout: 4000 }).catch(() => {});
+  check('Spotify: usa el id interno de Tizen', (await page.evaluate(() => window.__launched))[0] === 'rJeHak5zRg.Spotify', await page.evaluate(() => window.__launched));
+  await page.waitForTimeout(300);
+  check('Spotify: sin aviso de error', (await page.textContent('#toast')).indexOf('No se pudo') === -1);
+  await key('ArrowUp'); await key('ArrowLeft', 3); // vuelve a Netflix (sin id interno)
+  check('foco en Netflix otra vez', (await title()) === 'Netflix');
+  await key('Enter');
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.indexOf('No se pudo') !== -1, null, { timeout: 6000 }).catch(() => {});
+  const errToast = await page.textContent('#toast');
+  check('si tizen no responde, no se queda colgada: avisa con el motivo', errToast.indexOf('No se pudo abrir Netflix') !== -1 && errToast.indexOf('sin respuesta') !== -1, errToast);
+  await mock('/__reset', {});
   await key('ArrowDown');
   check('abajo → Stremio', (await title()) === 'Stremio');
   await key('ArrowDown');
@@ -145,6 +166,11 @@ function staticChecks() {
   await shot('07-privacidad.png');
   await key('Escape');
   check('Atrás vuelve a ajustes', await page.$eval('#privacy', el => el.className.indexOf('open') === -1));
+  await key('ArrowDown', 2); await key('Enter');
+  const diag = await page.textContent('#privacy');
+  check('panel de Diagnóstico con el último intento', diag.indexOf('Diagnóstico') !== -1 && diag.indexOf('Netflix') !== -1 && diag.indexOf('sin respuesta') !== -1, diag.slice(0, 300));
+  await shot('08-diagnostico.png');
+  await key('Escape');
   await key('Escape');
   check('Atrás cierra ajustes', await page.$eval('#settings', el => el.className.indexOf('open') === -1));
 
@@ -183,7 +209,7 @@ function staticChecks() {
   check('muestra las apps conocidas igualmente', s2.indexOf('app:3201907018807') !== -1 && s2.length >= 10, s2.length);
   check('avisa de que no pudo consultar la tele', (await p2.textContent('#toast')).indexOf('No pude consultar') !== -1);
   await p2.keyboard.press('ArrowRight'); await p2.keyboard.press('Enter');
-  await p2.waitForTimeout(300);
+  await p2.waitForFunction(() => document.querySelector('#toast').textContent.indexOf('No se pudo') !== -1, null, { timeout: 8000 }).catch(() => {});
   check('sin API tizen ni REST: avisa del error al abrir', (await p2.textContent('#toast')).indexOf('No se pudo abrir') !== -1);
   await mock('/__reset', {});
 

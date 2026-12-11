@@ -120,7 +120,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 (function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var API = 'http://127.0.0.1:8001/api/v2';
   var WS_URL = 'ws://127.0.0.1:8081';
   var STORE_KEY = 'calma.v1';
@@ -143,16 +143,16 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   var CATALOG = [
     { id: '3201907018807', name: 'Netflix', c1: '#1f0b0d', c2: '#070707', fg: '#e50914', upper: true },
     { id: '3201910019365', name: 'Prime Video', c1: '#10304a', c2: '#0a1620', fg: '#4cc3ff' },
-    { id: '3201901017640', name: 'Disney+', c1: '#1b3c94', c2: '#0a1442', fg: '#ffffff' },
+    { id: '3201901017640', tid: 'MCmYXNxgcu.DisneyPlus', name: 'Disney+', c1: '#1b3c94', c2: '#0a1442', fg: '#ffffff' },
     { id: '3201601007230', name: 'HBO Max', c1: '#3b1c8c', c2: '#110a35', fg: '#ffffff' },
     { id: '3202301029760', name: 'Max', c1: '#0b2c8c', c2: '#061236', fg: '#ffffff' },
     { id: '3201807016597', name: 'Apple TV', c1: '#323236', c2: '#0f0f10', fg: '#ffffff' },
     { id: 'IkWsFHtOY9.Stremio', name: 'Stremio', c1: '#41307a', c2: '#16112b', fg: '#d2c4ff' },
-    { id: '3201512006963', name: 'Plex', c1: '#2e2814', c2: '#121008', fg: '#f0aa12' },
+    { id: '3201512006963', tid: 'kIciSQlYEM.plex', name: 'Plex', c1: '#2e2814', c2: '#121008', fg: '#f0aa12' },
     { id: '3201808016802', name: 'Pluto TV', c1: '#2e2d10', c2: '#0f0f06', fg: '#fff35c' },
-    { id: '3201606009684', name: 'Spotify', c1: '#0f3220', c2: '#0a120d', fg: '#2ee374' },
+    { id: '3201606009684', tid: 'rJeHak5zRg.Spotify', name: 'Spotify', c1: '#0f3220', c2: '#0a120d', fg: '#2ee374' },
     { id: 'GHI3a0zMSx.XboxGamePass', name: 'Xbox', c1: '#11461a', c2: '#071a08', fg: '#ffffff' },
-    { id: '111299001912', name: 'YouTube', c1: '#330b0b', c2: '#140404', fg: '#ff4b42' },
+    { id: '111299001912', tid: '9Ur5IzDKqV.TizenYouTube', name: 'YouTube', c1: '#330b0b', c2: '#140404', fg: '#ff4b42' },
     { id: '3201806016381', name: 'DAZN', c1: '#2b2b2b', c2: '#0c0c0c', fg: '#f6ff00' },
     { id: '3201608010191', name: 'Atresplayer', c1: '#3a1b10', c2: '#140906', fg: '#ff7a3d' },
     { id: '3201908019014', name: 'RTVE Play', c1: '#3a0f12', c2: '#140506', fg: '#ff5b5b' },
@@ -241,7 +241,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 
   function addApp(app, running) {
     items['app:' + app.id] = {
-      key: 'app:' + app.id, kind: 'app', appId: app.id, name: app.name,
+      key: 'app:' + app.id, kind: 'app', appId: app.id, tid: app.tid || '', name: app.name,
       c1: app.c1, c2: app.c2, fg: app.fg, upper: !!app.upper, running: !!running
     };
   }
@@ -411,21 +411,93 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
     })();
   }
 
+  // Registro del último intento (se ve en Ajustes → Diagnóstico)
+  var lastLaunch = null;
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ¿Está ya en marcha? (la API dice running:true en cuanto arranca)
+  function waitRunning(id, ms) {
+    var t0 = Date.now();
+    return (function poll() {
+      return request(API + '/applications/' + encodeURIComponent(id), null, 1500).then(function (r) {
+        var info = null;
+        try { info = JSON.parse(r.text); } catch (e) { info = null; }
+        if (info && info.running) return true;
+        if (Date.now() - t0 > ms) return false;
+        return sleep(400).then(poll);
+      }, function () {
+        if (Date.now() - t0 > ms) return false;
+        return sleep(400).then(poll);
+      });
+    })();
+  }
+
+  // Plan A: pedir a la API local de la tele que abra la app (probado en esta tele).
+  function launchViaApi(it, log) {
+    return request(API + '/applications/' + encodeURIComponent(it.appId), { method: 'POST' }, 8000).then(function (r) {
+      log.push('API ' + r.status);
+      return r.status >= 200 && r.status < 300;
+    }, function (e) {
+      log.push('API ' + e.message);
+      // Si tardó, puede que se esté abriendo igualmente: comprobarlo.
+      return waitRunning(it.appId, 2500).then(function (ok) { if (ok) log.push('arrancó igualmente'); return ok; });
+    });
+  }
+
+  // Plan B: API web de Tizen, probando el id interno y luego el de la tienda.
+  function launchViaTizen(it, log) {
+    var ids = [it.tid, it.appId].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    if (!(window.tizen && tizen.application && typeof tizen.application.launch === 'function')) {
+      log.push('tizen no disponible');
+      return Promise.resolve(false);
+    }
+    return ids.reduce(function (prev, id) {
+      return prev.then(function (done) {
+        if (done) return true;
+        return new Promise(function (resolve) {
+          var settled = false;
+          var finish = function (ok, msg) { if (settled) return; settled = true; log.push('tizen ' + id + ': ' + msg); resolve(ok); };
+          var timer = setTimeout(function () { finish(false, 'sin respuesta'); }, 3000);
+          try {
+            tizen.application.launch(id,
+              function () { clearTimeout(timer); finish(true, 'ok'); },
+              function (err) { clearTimeout(timer); finish(false, (err && (err.name || err.message)) || 'error'); });
+          } catch (e) { clearTimeout(timer); finish(false, e.name || e.message || 'excepción'); }
+        });
+      });
+    }, Promise.resolve(false));
+  }
+
   function launch(it) {
     if (it.kind === 'module') return launchModule(it);
     toast('Abriendo ' + it.name + '…');
-    var viaApi = function () {
-      request(API + '/applications/' + encodeURIComponent(it.appId), { method: 'POST' }, 3000).then(function (r) {
-        if (r.status < 200 || r.status >= 300) toast('No se pudo abrir ' + it.name, true);
-      }, function () { toast('No se pudo abrir ' + it.name, true); });
-    };
-    try {
-      if (window.tizen && tizen.application && typeof tizen.application.launch === 'function') {
-        tizen.application.launch(it.appId, function () {}, function () { viaApi(); });
-        return;
-      }
-    } catch (e) { /* sin API tizen: plan B */ }
-    viaApi();
+    var log = [];
+    lastLaunch = { name: it.name, id: it.appId, at: new Date(), log: log, ok: null };
+    launchViaApi(it, log).then(function (ok) {
+      return ok ? true : launchViaTizen(it, log);
+    }).then(function (ok) {
+      lastLaunch.ok = ok;
+      if (!ok) toast('No se pudo abrir ' + it.name + ' (' + log.join(' · ') + ')', true);
+    });
+  }
+
+  function openDiag() {
+    var hasTizen = !!(window.tizen && tizen.application);
+    var lines = [
+      ['Calma', VERSION + (ownModule ? ' · ' + ownModule : '')],
+      ['API web de Tizen', hasTizen ? 'disponible (launch: ' + typeof tizen.application.launch + ')' : 'no disponible'],
+      ['API local de la tele', apiOk ? 'responde' : 'no responde'],
+      ['Servicio de TizenBrew', ws && ws.readyState === 1 ? 'conectado (' + modules.length + ' módulos)' : 'desconectado'],
+      ['Último intento', lastLaunch ? lastLaunch.name + ' → ' + (lastLaunch.ok === null ? 'en curso' : (lastLaunch.ok ? 'abierta' : 'falló')) : 'ninguno'],
+      ['Detalle', lastLaunch ? (lastLaunch.log.join(' · ') || '—') : '—']
+    ];
+    $('privacy').innerHTML = '<h2>Diagnóstico</h2>' +
+      '<div class="lead">Si algo no abre, dime lo que pone aquí.</div>' +
+      lines.map(function (l) { return '<div class="row"><span>' + esc(l[0]) + '</span><span class="v">' + esc(l[1]) + '</span></div>'; }).join('') +
+      '<div class="foot">Atrás para volver</div>';
+    ui.zone = 'privacy';
+    $('privacy').className = 'panel open';
   }
 
   function launchModule(it) {
@@ -626,6 +698,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
       { id: 'edit', label: 'Ordenar y ocultar apps', v: '›' },
       { id: 'privacy', label: 'Privacidad de la tele', v: '›' },
       { id: 'reload', label: 'Volver a buscar apps', v: '›' },
+      { id: 'diag', label: 'Diagnóstico', v: '›' },
       { id: 'reset', label: 'Restablecer orden y apps ocultas', v: '' },
       { id: 'tizenbrew', label: 'Ir al menú de TizenBrew', v: '›' }
     ];
@@ -653,6 +726,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
     } else if (id === 'theme') { nextTheme(); renderSettings(); }
     else if (id === 'edit') { closeSettings(); setEdit(true); }
     else if (id === 'privacy') { openPrivacy(); }
+    else if (id === 'diag') { openDiag(); }
     else if (id === 'reload') { toast('Buscando apps…'); detectApps().then(function () { refresh(); toast('Apps actualizadas'); }); }
     else if (id === 'reset') {
       store.order = []; store.hidden = []; store.known = []; store.ytAuto = false; saveStore();

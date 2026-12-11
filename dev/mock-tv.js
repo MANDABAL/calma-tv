@@ -11,7 +11,7 @@ const { WebSocketServer } = require('ws');
 const ROOT = path.resolve(__dirname, '..');
 const OWN = 'gh/MANDABAL/calma-tv';
 const log = [];
-const config = { apiDown: false, apiDelay: 0, wsDelay: 0 };
+const config = { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [] };
 
 // Apps "instaladas" (copiadas de lo que respondió la tele real el 2026-12-11).
 const INSTALLED = {
@@ -54,7 +54,7 @@ const tb = http.createServer((req, res) => {
     req.on('data', c => (body += c));
     return req.on('end', () => {
       log.length = 0;
-      Object.assign(config, { apiDown: false, apiDelay: 0, wsDelay: 0 }, body ? JSON.parse(body) : {});
+      Object.assign(config, { apiDown: false, apiDelay: 0, wsDelay: 0, postFail: [] }, body ? JSON.parse(body) : {});
       res.end('ok');
     });
   }
@@ -89,7 +89,11 @@ function handleApi(req, res) {
   if (!m) { res.setHeader('content-type', 'application/json'); return res.end('{"device":{"developerIP":"127.0.0.1","developerMode":"1"}}'); }
   const id = decodeURIComponent(m[1]);
   const app = INSTALLED[id];
-  if (req.method === 'POST') { log.push({ api: 'launch', id }); res.statusCode = app ? 200 : 404; return res.end(app ? 'true' : ''); }
+  if (req.method === 'POST') {
+    log.push({ api: 'launch', id });
+    if (config.postFail.indexOf(id) !== -1) { res.statusCode = 500; return res.end('{"code":500}'); }
+    res.statusCode = app ? 200 : 404; return res.end(app ? 'true' : '');
+  }
   if (!app) { res.statusCode = 404; return res.end('{"code":404}'); }
   res.setHeader('content-type', 'application/json; charset=utf-8');
   res.end(JSON.stringify({ id, name: app.name, running: app.running, version: '1.0', visible: false }));
